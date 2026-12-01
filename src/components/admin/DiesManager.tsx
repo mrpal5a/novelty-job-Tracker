@@ -16,6 +16,7 @@ import SizeToleranceToggle, { canUseTolerance, SIZE_TOLERANCE_MM } from './SizeT
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Search, Plus, Pencil, Trash2, Scissors, ArrowUp, ArrowDown } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { optimisticWrite } from '@/lib/optimistic';
 import { StateChip } from '@/components/ui/StateChip';
 import { cn, formatNumericDate } from '@/lib/utils';
 import { Button } from '@/components/ui/Button';
@@ -219,25 +220,18 @@ export default function DiesManager({ canManage, canManageMaterials = false }: {
   }, [diesQuery.error]);
 
   async function remove(die: Die) {
+    // Optimistic: the row goes at once and comes back if the server refuses.
     setBusyId(die.id);
-    try {
-      const res = await fetch(`/api/dies/${die.id}`, { method: 'DELETE' });
-      const data = await res.json();
-      if (!res.ok) {
-        toast.error(data.error ?? 'Failed to delete die');
-        return;
-      }
-      queryClient.setQueriesData<Die[]>(
-        { queryKey: ['dies'] },
-        (old) => old?.filter((d) => d.id !== die.id)
-      );
-      toast.success('Die deleted');
-    } catch {
-      toast.error('Network error');
-    } finally {
-      setBusyId(null);
-      setConfirming(null);
-    }
+    setConfirming(null);
+    const ok = await optimisticWrite({
+      queryClient,
+      queryKey: ['dies'],
+      update: (d) => (Array.isArray(d) ? (d as Die[]).filter((x) => x.id !== die.id) : d),
+      send: () => fetch(`/api/dies/${die.id}`, { method: 'DELETE' }),
+      failMsg: 'Failed to delete die',
+    });
+    setBusyId(null);
+    if (ok) toast.success('Die deleted');
   }
 
   // A whole header's plain label made clickable — click to sort by it, click

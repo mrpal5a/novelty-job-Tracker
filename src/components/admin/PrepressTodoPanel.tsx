@@ -371,14 +371,16 @@ export default function PrepressTodoPanel() {
     setEditValue(todo.task);
   }
 
+  // Edit and remove are optimistic like toggleRead: the list changes at once
+  // and the row is put back as it was if the server refuses.
   async function saveEdit(todo: PrepressTodo) {
     const task = editValue.trim();
-    if (!task || task === todo.task) {
-      setEditingId(null);
-      return;
-    }
+    setEditingId(null);
+    if (!task || task === todo.task) return;
 
     setBusyId(todo.id);
+    setTodos((prev) => prev.map((t) => (t.id === todo.id ? { ...t, task } : t)));
+    const undo = () => setTodos((prev) => prev.map((t) => (t.id === todo.id ? todo : t)));
     try {
       const res  = await fetch(`/api/prepress-todos/${todo.id}`, {
         method:  'PATCH',
@@ -387,33 +389,34 @@ export default function PrepressTodoPanel() {
       });
       const data = await res.json();
       if (!res.ok) {
+        undo();
         toast.error(data.error ?? 'Failed to update task');
         return;
       }
       setTodos((prev) => prev.map((t) => (t.id === todo.id ? data.todo : t)));
-      setEditingId(null);
     } catch {
-      toast.error('Network error');
+      undo();
+      toast.error('No connection: change undone. Try again.');
     } finally {
       setBusyId(null);
     }
   }
 
   async function remove(todo: PrepressTodo) {
-    setBusyId(todo.id);
+    setConfirming(null);
+    setTodos((prev) => prev.filter((t) => t.id !== todo.id));
+    // Put back only this row: realtime may have added others meanwhile.
+    const undo = () => setTodos((prev) => (prev.some((t) => t.id === todo.id) ? prev : [...prev, todo]));
     try {
       const res  = await fetch(`/api/prepress-todos/${todo.id}`, { method: 'DELETE' });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
+        undo();
         toast.error(data.error ?? 'Failed to remove task');
-        return;
       }
-      setTodos((prev) => prev.filter((t) => t.id !== todo.id));
     } catch {
-      toast.error('Network error');
-    } finally {
-      setBusyId(null);
-      setConfirming(null);
+      undo();
+      toast.error('No connection: change undone. Try again.');
     }
   }
 

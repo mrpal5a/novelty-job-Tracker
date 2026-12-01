@@ -14,6 +14,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, Pencil, Check, X, Archive, ArchiveRestore, Trash2, AlertTriangle, Layers } from 'lucide-react';
 import { useFitToViewport } from '@/hooks/useFitToViewport';
 import toast from 'react-hot-toast';
+import { optimisticWrite } from '@/lib/optimistic';
 import { cn, formatNumericDate } from '@/lib/utils';
 import { formatInr } from '@/lib/bom';
 import { compareValues, type SortDir } from '@/lib/sort';
@@ -176,19 +177,18 @@ export default function BomMaterialsManager({ canManage }: Props) {
   }
 
   async function remove(material: BomMaterial) {
+    // Optimistic: the row goes at once and comes back if the server refuses.
     setBusyId(material.id);
-    try {
-      const res  = await fetch(`/api/bom-materials/${material.id}`, { method: 'DELETE' });
-      const data = await res.json();
-      if (!res.ok) { toast.error(data.error ?? 'Failed to delete'); return; }
-      toast.success(`${material.name} deleted`);
-      refresh();
-    } catch {
-      toast.error('Network error');
-    } finally {
-      setBusyId(null);
-      setConfirmDeleteId(null);
-    }
+    setConfirmDeleteId(null);
+    const ok = await optimisticWrite({
+      queryClient,
+      queryKey: ['bom-materials'],
+      update: (d) => (Array.isArray(d) ? (d as BomMaterial[]).filter((x) => x.id !== material.id) : d),
+      send: () => fetch(`/api/bom-materials/${material.id}`, { method: 'DELETE' }),
+      failMsg: 'Failed to delete',
+    });
+    setBusyId(null);
+    if (ok) { toast.success(`${material.name} deleted`); refresh(); }
   }
 
   const columns = canManage

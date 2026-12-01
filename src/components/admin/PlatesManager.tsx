@@ -15,6 +15,7 @@ import { plateListQuery, plateListParams, PLATE_PAGE_SIZE } from '@/lib/listQuer
 import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import { Copy, Search, Plus, Pencil, Trash2, Layers, X } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { optimisticWrite } from '@/lib/optimistic';
 import { cn, formatNumericDate } from '@/lib/utils';
 import { Button } from '@/components/ui/Button';
 import { csvDate, csvTimestamp, type CsvColumn } from '@/lib/export/csv';
@@ -183,25 +184,23 @@ export default function PlatesManager({ canManage, canManageMaterials = false }:
   }, [platesQuery.error]);
 
   async function deletePlate(plate: Plate) {
+    // Optimistic: the row goes at once and comes back if the server refuses.
+    type Page = { plates: Plate[]; total: number };
     setBusyId(plate.id);
-    try {
-      const res = await fetch(`/api/plates/${plate.id}`, { method: 'DELETE' });
-      const data = await res.json();
-      if (!res.ok) {
-        toast.error(data.error ?? 'Failed to delete plate');
-        return;
-      }
-      queryClient.setQueriesData<{ plates: Plate[]; total: number }>(
-        { queryKey: ['plates'] },
-        (old) => old && { plates: old.plates.filter((p) => p.id !== plate.id), total: Math.max(0, old.total - 1) }
-      );
-      toast.success('Plate deleted');
-    } catch {
-      toast.error('Network error');
-    } finally {
-      setBusyId(null);
-      setConfirmId(null);
-    }
+    setConfirmId(null);
+    const ok = await optimisticWrite({
+      queryClient,
+      queryKey: ['plates'],
+      update: (d) => {
+        if (!d || !Array.isArray((d as Page).plates)) return d;
+        const p = d as Page;
+        return { ...p, plates: p.plates.filter((x) => x.id !== plate.id), total: Math.max(0, p.total - 1) };
+      },
+      send: () => fetch(`/api/plates/${plate.id}`, { method: 'DELETE' }),
+      failMsg: 'Failed to delete plate',
+    });
+    setBusyId(null);
+    if (ok) toast.success('Plate deleted');
   }
 
   // One header for the skeleton and the loaded table, so the widths match.

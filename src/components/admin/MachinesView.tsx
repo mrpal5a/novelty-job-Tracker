@@ -23,6 +23,7 @@ import { cn, formatQty } from '@/lib/utils';
 import { formatDuration, runDurationMs } from '@/lib/machineSpeed';
 import { machineSnapshot, moveItem, queueOffsetsMs, type MachineSnapshot } from '@/lib/machineQueue';
 import { JOBS_CHANGED_EVENT } from '@/lib/constants/events';
+import { optimisticWrite } from '@/lib/optimistic';
 import type { Machine, MachineQueueItem, MachineUtilisationReport } from '@/lib/types';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { ConfirmModal, ModalShell } from './modals';
@@ -287,6 +288,7 @@ function QueueCard({ machine, snap, now, availableJobs, queuedAnywhere, canManag
   mutate:         Mutate;
 }) {
   const headingId = useId();
+  const queryClient = useQueryClient();
   const [adding, setAdding]               = useState(false);
   const [confirmItem, setConfirmItem]     = useState<MachineQueueItem | null>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
@@ -599,7 +601,17 @@ function QueueCard({ machine, snap, now, availableJobs, queuedAnywhere, canManag
           onConfirm={() => {
             const it = confirmItem;
             setConfirmItem(null);
-            mutate(() => fetch(`/api/machines/${machine.id}/queue/${it.id}`, { method: 'DELETE' }), 'Removed from queue');
+            // Optimistic: off the queue at once, back if the server refuses.
+            optimisticWrite({
+              queryClient,
+              queryKey: ['machines'],
+              update: (d) => {
+                const b = d as BoardData | undefined;
+                return b && Array.isArray(b.queue) ? { ...b, queue: b.queue.filter((q) => q.id !== it.id) } : d;
+              },
+              send: () => fetch(`/api/machines/${machine.id}/queue/${it.id}`, { method: 'DELETE' }),
+              failMsg: 'Could not remove from queue',
+            }).then((ok) => { if (ok) toast.success('Removed from queue'); });
           }}
         />
       )}

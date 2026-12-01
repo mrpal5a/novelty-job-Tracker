@@ -15,7 +15,6 @@ export default function NotificationRecipientsManager() {
   const [recipients, setRecipients] = useState<InternalNotificationRecipient[]>([]);
   const [loading,    setLoading]    = useState(true);
   const [adding,     setAdding]     = useState(false);
-  const [busyId,     setBusyId]     = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -34,20 +33,21 @@ export default function NotificationRecipientsManager() {
   useEffect(() => { load(); }, [load]);
 
   async function remove(recipient: InternalNotificationRecipient) {
-    setBusyId(recipient.id);
+    // Optimistic: the row goes at once and comes back if the server refuses.
+    setRecipients((prev) => prev.filter((x) => x.id !== recipient.id));
+    const undo = () => setRecipients((prev) => (prev.some((x) => x.id === recipient.id) ? prev : [...prev, recipient]));
     try {
       const res = await fetch(`/api/notification-recipients/${recipient.id}`, { method: 'DELETE' });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
+        undo();
         toast.error(data.error ?? 'Failed to remove recipient');
         return;
       }
-      setRecipients((prev) => prev.filter((r) => r.id !== recipient.id));
       toast.success(`${recipient.email} removed`);
     } catch {
-      toast.error('Network error');
-    } finally {
-      setBusyId(null);
+      undo();
+      toast.error('No connection: change undone. Try again.');
     }
   }
 
@@ -109,7 +109,6 @@ export default function NotificationRecipientsManager() {
 
               <button
                 onClick={() => remove(recipient)}
-                disabled={busyId === recipient.id}
                 aria-label={`Remove ${recipient.email}`}
                 className={cn(
                   'inline-flex items-center justify-center gap-1.5 min-h-11 px-3 rounded-lg shrink-0',
@@ -118,7 +117,7 @@ export default function NotificationRecipientsManager() {
                 )}
               >
                 <Trash2 className="w-4 h-4" aria-hidden="true" />
-                {busyId === recipient.id ? 'Removing…' : 'Remove'}
+                Remove
               </button>
             </li>
           ))}

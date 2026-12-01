@@ -29,6 +29,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import { Inbox } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { optimisticWrite } from '@/lib/optimistic';
 import { cn, formatQty } from '@/lib/utils';
 import { formatMeters } from '@/lib/paperStock';
 import type { BomMaterial, BomMaterialOrder, BomMaterialRequestWithJob } from '@/lib/types';
@@ -220,18 +221,17 @@ export default function BomRequestsList({ canDecide, canManageStock }: Props) {
   }
 
   async function remove(request: BomMaterialRequestWithJob) {
+    // Optimistic: the row goes at once and comes back if the server refuses.
     setBusyId(request.id);
-    try {
-      const res  = await fetch(`/api/bom-requests/${request.id}`, { method: 'DELETE' });
-      const data = await res.json();
-      if (!res.ok) { toast.error(data.error ?? 'Failed to delete'); return; }
-      refresh();
-      toast.success(`${request.ref} deleted`);
-    } catch {
-      toast.error('Network error');
-    } finally {
-      setBusyId(null);
-    }
+    const ok = await optimisticWrite({
+      queryClient,
+      queryKey: ['bom-requests'],
+      update: (d) => (Array.isArray(d) ? (d as BomMaterialRequestWithJob[]).filter((x) => x.id !== request.id) : d),
+      send: () => fetch(`/api/bom-requests/${request.id}`, { method: 'DELETE' }),
+      failMsg: 'Failed to delete',
+    });
+    setBusyId(null);
+    if (ok) { refresh(); toast.success(`${request.ref} deleted`); }
   }
 
   return (

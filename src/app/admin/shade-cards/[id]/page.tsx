@@ -42,22 +42,21 @@ export default async function ShadeCardDetailPage(
   const { id } = await params;
   const supabase = await createServerSupabaseClient();
 
-  const { data: card } = await supabase
-    .from('shade_cards').select('*').eq('id', id).maybeSingle<ShadeCard>();
+  // Three independent reads, sent together rather than one after another.
+  // One hop in each direction through the lineage is all the imported data
+  // ever needs (max version is 2) and all a reader can follow at once.
+  const [{ data: card }, { data: history }, { data: newer }] = await Promise.all([
+    supabase.from('shade_cards').select('*').eq('id', id).maybeSingle<ShadeCard>(),
+    supabase
+      .from('shade_card_status_history')
+      .select('*')
+      .eq('shade_card_id', id)
+      .order('changed_at', { ascending: false })
+      .returns<ShadeCardStatusHistoryEntry[]>(),
+    supabase.from('shade_cards').select('id, version').eq('supersedes_id', id).maybeSingle(),
+  ]);
 
   if (!card) notFound();
-
-  const { data: history } = await supabase
-    .from('shade_card_status_history')
-    .select('*')
-    .eq('shade_card_id', id)
-    .order('changed_at', { ascending: false })
-    .returns<ShadeCardStatusHistoryEntry[]>();
-
-  // One hop in each direction through the lineage, which is all the imported
-  // data ever needs (max version is 2) and all a reader can follow at once.
-  const { data: newer } = await supabase
-    .from('shade_cards').select('id, version').eq('supersedes_id', id).maybeSingle();
 
   const trail = history ?? [];
 

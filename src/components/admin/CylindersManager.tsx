@@ -10,6 +10,7 @@ import React, { useState, useMemo, useId } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Search, Plus, Pencil, Copy, Trash2, Check, X, Cylinder as CylinderIcon } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { optimisticWrite } from '@/lib/optimistic';
 import { cn, formatNumericDate } from '@/lib/utils';
 import { Button } from '@/components/ui/Button';
 import { csvDate, csvTimestamp, type CsvColumn } from '@/lib/export/csv';
@@ -113,19 +114,18 @@ export default function CylindersManager({ canManage }: { canManage: boolean }) 
   };
 
   async function remove(c: Cylinder) {
+    // Optimistic: the row goes at once and comes back if the server refuses.
     setBusyId(c.id);
-    try {
-      const res = await fetch(`/api/cylinders/${c.id}`, { method: 'DELETE' });
-      const data = await res.json();
-      if (!res.ok) { toast.error(data.error ?? 'Failed to delete cylinder'); return; }
-      queryClient.setQueryData<Cylinder[]>(['cylinders'], (old) => old?.filter((x) => x.id !== c.id));
-      toast.success('Cylinder deleted');
-    } catch {
-      toast.error('Network error');
-    } finally {
-      setBusyId(null);
-      setConfirmId(null);
-    }
+    setConfirmId(null);
+    const ok = await optimisticWrite({
+      queryClient,
+      queryKey: ['cylinders'],
+      update: (d) => (Array.isArray(d) ? (d as Cylinder[]).filter((x) => x.id !== c.id) : d),
+      send: () => fetch(`/api/cylinders/${c.id}`, { method: 'DELETE' }),
+      failMsg: 'Failed to delete cylinder',
+    });
+    setBusyId(null);
+    if (ok) toast.success('Cylinder deleted');
   }
 
   const actions = (c: Cylinder) => canManage && (

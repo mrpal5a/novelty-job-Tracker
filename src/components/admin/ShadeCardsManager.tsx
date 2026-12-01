@@ -34,6 +34,7 @@ import { SkeletonRows } from '@/components/ui/Skeleton';
 import { SearchClearButton } from '@/components/ui/SearchClearButton';
 import { Kpi } from '@/components/ui/Kpi';
 import { useDebouncedSearch } from '@/hooks/useDebouncedSearch';
+import { optimisticWrite } from '@/lib/optimistic';
 
 // Loaded on first open, not with the page — it only renders when open.
 const AddShadeCardModal = dynamic(() => import('./AddShadeCardModal'), { ssr: false });
@@ -179,45 +180,40 @@ export default function ShadeCardsManager({ canManage, canDelete, className }: P
     });
   }
 
+  // Optimistic: the pick shows at once and is undone if the server refuses.
+  type Page = { cards: ShadeCard[]; total: number };
+  const isPage = (d: unknown): d is Page => !!d && Array.isArray((d as Page).cards);
+
   async function patchCard(card: ShadeCard, body: Record<string, unknown>, okMsg: string) {
+    const { action: _action, ...fields } = body;
     setBusyId(card.id);
-    try {
-      const res = await fetch(`/api/shade-cards/${card.id}`, {
+    const ok = await optimisticWrite({
+      queryClient,
+      queryKey: ['shade-cards'],
+      update: (d) => isPage(d) ? { ...d, cards: d.cards.map((c) => (c.id === card.id ? { ...c, ...fields } : c)) } : d,
+      send: () => fetch(`/api/shade-cards/${card.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
-      });
-      const json = await res.json();
-      if (!res.ok) {
-        toast.error(json.error ?? 'Update failed');
-        return;
-      }
-      toast.success(okMsg);
-      queryClient.invalidateQueries({ queryKey: ['shade-cards'] });
-    } catch {
-      toast.error('Network error');
-    } finally {
-      setBusyId(null);
-    }
+      }),
+      failMsg: 'Update failed',
+    });
+    setBusyId(null);
+    if (ok) toast.success(okMsg);
   }
 
   async function handleDelete(card: ShadeCard) {
     setBusyId(card.id);
-    try {
-      const res = await fetch(`/api/shade-cards/${card.id}`, { method: 'DELETE' });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        toast.error(json.error ?? 'Delete failed');
-        return;
-      }
-      toast.success('Shade card deleted');
-      setConfirmId(null);
-      queryClient.invalidateQueries({ queryKey: ['shade-cards'] });
-    } catch {
-      toast.error('Network error');
-    } finally {
-      setBusyId(null);
-    }
+    setConfirmId(null);
+    const ok = await optimisticWrite({
+      queryClient,
+      queryKey: ['shade-cards'],
+      update: (d) => isPage(d) ? { ...d, cards: d.cards.filter((c) => c.id !== card.id), total: Math.max(0, d.total - 1) } : d,
+      send: () => fetch(`/api/shade-cards/${card.id}`, { method: 'DELETE' }),
+      failMsg: 'Delete failed',
+    });
+    setBusyId(null);
+    if (ok) toast.success('Shade card deleted');
   }
 
   const hasFilters = Boolean(search || filter !== 'all');

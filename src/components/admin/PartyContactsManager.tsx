@@ -16,7 +16,6 @@ export default function PartyContactsManager({ canEdit }: { canEdit: boolean }) 
   const [contacts, setContacts] = useState<PartyContact[]>([]);
   const [loading,  setLoading]  = useState(true);
   const [editing,  setEditing]  = useState<PartyContact | 'new' | null>(null);
-  const [busyId,   setBusyId]   = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -35,20 +34,21 @@ export default function PartyContactsManager({ canEdit }: { canEdit: boolean }) 
   useEffect(() => { load(); }, [load]);
 
   async function remove(contact: PartyContact) {
-    setBusyId(contact.id);
+    // Optimistic: the row goes at once and comes back if the server refuses.
+    setContacts((prev) => prev.filter((x) => x.id !== contact.id));
+    const undo = () => setContacts((prev) => (prev.some((x) => x.id === contact.id) ? prev : [...prev, contact]));
     try {
       const res = await fetch(`/api/party-contacts/${contact.id}`, { method: 'DELETE' });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
+        undo();
         toast.error(data.error ?? 'Failed to remove contact');
         return;
       }
-      setContacts((prev) => prev.filter((c) => c.id !== contact.id));
       toast.success(`${contact.party} removed`);
     } catch {
-      toast.error('Network error');
-    } finally {
-      setBusyId(null);
+      undo();
+      toast.error('No connection: change undone. Try again.');
     }
   }
 
@@ -126,7 +126,6 @@ export default function PartyContactsManager({ canEdit }: { canEdit: boolean }) 
                   </button>
                   <button
                     onClick={() => remove(contact)}
-                    disabled={busyId === contact.id}
                     aria-label={`Remove ${contact.party}`}
                     className={cn(
                       'inline-flex items-center justify-center gap-1.5 min-h-11 px-3 rounded-lg',
@@ -135,7 +134,7 @@ export default function PartyContactsManager({ canEdit }: { canEdit: boolean }) 
                     )}
                   >
                     <Trash2 className="w-4 h-4" aria-hidden="true" />
-                    {busyId === contact.id ? 'Removing…' : 'Remove'}
+                    Remove
                   </button>
                 </div>
               )}

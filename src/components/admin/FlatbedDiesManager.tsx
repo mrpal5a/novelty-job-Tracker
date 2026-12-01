@@ -19,6 +19,7 @@ import { flatbedDieListQuery } from '@/lib/listQueries';
 import { dieRowTest, FLATBED_DIE_SEARCH } from '@/lib/dieSearch';
 import { Search, Plus, Pencil, Trash2, Scissors, ArrowUp, ArrowDown } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { optimisticWrite } from '@/lib/optimistic';
 import { cn, formatNumericDate } from '@/lib/utils';
 import { Button } from '@/components/ui/Button';
 import { csvDate, csvTimestamp, type CsvColumn } from '@/lib/export/csv';
@@ -195,25 +196,18 @@ export default function FlatbedDiesManager({ canManage }: { canManage: boolean }
   }, [flatbedDiesQuery.error]);
 
   async function remove(die: FlatbedDie) {
+    // Optimistic: the row goes at once and comes back if the server refuses.
     setBusyId(die.id);
-    try {
-      const res = await fetch(`/api/flatbed-dies/${die.id}`, { method: 'DELETE' });
-      const data = await res.json();
-      if (!res.ok) {
-        toast.error(data.error ?? 'Failed to delete flatbed die');
-        return;
-      }
-      queryClient.setQueriesData<FlatbedDie[]>(
-        { queryKey: ['flatbed-dies'] },
-        (old) => old?.filter((d) => d.id !== die.id)
-      );
-      toast.success('Flatbed die deleted');
-    } catch {
-      toast.error('Network error');
-    } finally {
-      setBusyId(null);
-      setConfirming(null);
-    }
+    setConfirming(null);
+    const ok = await optimisticWrite({
+      queryClient,
+      queryKey: ['flatbed-dies'],
+      update: (d) => (Array.isArray(d) ? (d as FlatbedDie[]).filter((x) => x.id !== die.id) : d),
+      send: () => fetch(`/api/flatbed-dies/${die.id}`, { method: 'DELETE' }),
+      failMsg: 'Failed to delete flatbed die',
+    });
+    setBusyId(null);
+    if (ok) toast.success('Flatbed die deleted');
   }
 
   // A whole header's plain label made clickable — click to sort by it, click
