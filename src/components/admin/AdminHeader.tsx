@@ -39,6 +39,7 @@ import { useExitGhost } from '@/hooks/useExitGhost';
 import { Exiting } from '@/components/ui/Exiting';
 import { Logo } from '@/components/brand/Logo';
 import ExportButton from './ExportButton';
+import NavHighlight from './NavHighlight';
 import CommandPalette, { warmSearch } from './CommandPalette';
 import { useBomPendingCount, useDispatchPendingCount } from '@/hooks/useBadgeCounts';
 
@@ -296,7 +297,8 @@ export default function AdminHeader({ dept, displayName, userName }: Props) {
           <Logo onDark width={120} height={30} priority />
         </Link>
 
-        <nav aria-label="Admin sections" className="hidden min-w-0 flex-1 items-center gap-0.5 lg:flex">
+        <nav aria-label="Admin sections" className="nav-v2 hidden min-w-0 flex-1 items-center gap-0.5 lg:flex">
+          <NavHighlight pathname={pathname} />
           {groups.map((g) => <GroupTab key={g.key} group={g} pathname={pathname} />)}
         </nav>
 

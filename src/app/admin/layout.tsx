@@ -13,6 +13,8 @@ import FabDock from '@/components/admin/FabDock';
 import { NotificationPrompt } from '@/components/ui/DesktopNotificationsToggle';
 import QueryProvider from '@/components/providers/QueryProvider';
 import { deptKeyOf, appMetaOf } from '@/lib/identity';
+// Motion v2 (Expense Tracker motion). Rollback: drop data-motion below.
+import './motion-v2.css';
 
 export const metadata = {
   title: 'Admin Panel',
@@ -39,7 +41,7 @@ export default async function AdminLayout({
 
   return (
     <QueryProvider>
-      <div className="admin-light min-h-screen">
+      <div className="admin-light min-h-screen" data-motion="v2">
         <AdminHeader
           dept={perms}
           displayName={perms.displayName}
