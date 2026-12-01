@@ -315,7 +315,8 @@ export default function JobSeparationManager({ canManage, canMakeCards, canManag
   // Opened with ?q= (the jobs table's "Look in Job Separation", Ctrl K): pre-fill
   // the search over all dates — the line looked for may be older than this month.
   useUrlSearch(setSearch, () => setRange('all'));
-  const [sortField,   setSortField]   = useState<SortField>('created_at');
+  // Default: Sr. No., newest first (PO month, then sequence; see SORT_FIELD_KIND).
+  const [sortField,   setSortField]   = useState<SortField>('sr_no');
   const [sortDir,     setSortDir]     = useState<SortDir>('desc');
 
   // Click a header to sort by it; click the same one again to flip direction —
