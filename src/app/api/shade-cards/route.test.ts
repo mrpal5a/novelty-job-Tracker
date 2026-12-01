@@ -65,6 +65,20 @@ describe('GET /api/shade-cards', () => {
     expect(filters()).toContainEqual(['ilike', 'pm_code', '%PM\\_1\\%%']);
   });
 
+  it('Shade # is a serial: digits match that card exactly, not 112 or 1012', async () => {
+    signIn('QC');
+    await search({ search: '12', field: 'shade_card_number' });
+    expect(filters()).toContainEqual(['eq', 'shade_card_number', '12']);
+    expect(filters().some(([f]) => f === 'ilike')).toBe(false);
+  });
+
+  it('Shade # sorts as a number (2 before 10), id breaking ties', async () => {
+    signIn('QC');
+    await search({ sort: 'shade_card_number', dir: 'asc' });
+    expect(filters()).toContainEqual(['order', 'shade_card_no', { ascending: true, nullsFirst: false }]);
+    expect(filters()).toContainEqual(['order', 'id', { ascending: true }]);
+  });
+
   it('an unknown field or status is ignored, not passed to the database', async () => {
     signIn('QC');
     await search({ search: 'x', field: 'created_by; drop', status: 'Nonsense', sort: 'password' });

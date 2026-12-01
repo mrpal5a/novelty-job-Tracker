@@ -105,7 +105,9 @@ export async function GET(request: NextRequest) {
       // and brackets used to be swapped for spaces, so "Labels (Pvt), Ltd"
       // typed as written found nothing.
       const column = searchColumnFor(field);
-      if (column) query = query.ilike(column, containsPattern(search));
+      // Shade # is a serial: "12" means card 12, not 112, 120 and 1012 too.
+      if (column === 'shade_card_number' && /^\d+$/.test(search)) query = query.eq(column, search);
+      else if (column) query = query.ilike(column, containsPattern(search));
       else if (terms) query = onSearchText(query, terms, asPhrase);
       // Only punctuation typed ("%"): matched as typed.
       else query = query.or(orContains(SHADE_CARD_SEARCH_COLUMNS, search));
@@ -117,7 +119,11 @@ export async function GET(request: NextRequest) {
     if (from) query = query.gte('prepared_date', from);
     if (to)   query = query.lte('prepared_date', to);
     if (createdFrom) query = query.gte('created_at', createdFrom);
-    return query.order(sort, { ascending, nullsFirst: false });
+    // Shade # is text in the table; shade_card_no (migration 117) is it as a
+    // number, so 2 comes before 10. id last so paging never skips or repeats.
+    return query
+      .order(sort === 'shade_card_number' ? 'shade_card_no' : sort, { ascending, nullsFirst: false })
+      .order('id', { ascending: true });
   };
 
   // The phrase over the same filters, one row.
@@ -130,11 +136,11 @@ export async function GET(request: NextRequest) {
   }
 
   // ?export=1 — every card matching the filters, not one screen's page, for
-  // the CSV download. Same filters and order; id last so paging never skips
-  // or repeats a card. Capped well above today's ~3,000 cards.
+  // the CSV download. Same filters and order. Capped well above today's
+  // ~3,000 cards.
   if (searchParams.get('export') === '1') {
     try {
-      const cards = await allPages((lo, hi) => filtered(false).order('id', { ascending: true }).range(lo, hi));
+      const cards = await allPages((lo, hi) => filtered(false).range(lo, hi));
       return NextResponse.json({ cards: cards.slice(0, EXPORT_MAX), truncated: cards.length > EXPORT_MAX });
     } catch (err) {
       return NextResponse.json({ error: (err as Error).message }, { status: 500 });
