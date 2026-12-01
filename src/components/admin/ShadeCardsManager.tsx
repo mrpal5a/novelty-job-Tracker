@@ -15,7 +15,7 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
-import { Search, Plus, Pencil, Trash2, GitBranch, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Search, Plus, Pencil, Trash2, GitBranch, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { cn, formatAdminDate, formatNumericDate } from '@/lib/utils';
 import { Button } from '@/components/ui/Button';
@@ -614,11 +614,33 @@ export default function ShadeCardsManager({ canManage, canDelete, className }: P
 
       {/* ── paging ───────────────────────────────────────────── */}
       {total > pageSize && (
-        <div className="shrink-0 flex items-center justify-between gap-3 pt-1">
-          <p className="text-xs text-[var(--glass-muted)]">
-            Page {page} of {lastPage}
-          </p>
+        <div className="shrink-0 flex flex-wrap items-center justify-between gap-3 pt-1">
+          {/* Jump straight to any page. Keyed on page so the box always shows
+              the page you're on after Previous/Next; out-of-range numbers clamp. */}
+          <form key={page}
+                className="flex items-center gap-2 text-xs text-[var(--glass-muted)]"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const n = Number(new FormData(e.currentTarget).get('page'));
+                  if (Number.isFinite(n)) setPage(Math.min(lastPage, Math.max(1, Math.trunc(n))));
+                }}>
+            <label htmlFor="sc-page">Page</label>
+            <input id="sc-page" name="page" type="number" inputMode="numeric"
+                   min={1} max={lastPage} defaultValue={page}
+                   className={cn(
+                     'w-16 px-2 py-1.5 rounded-lg text-xs font-mono min-h-8 [@media(pointer:coarse)]:min-h-11',
+                     'bg-[var(--field-bg)] border border-[var(--field-border)]',
+                     'text-[var(--glass-ink)] focus:outline-none focus:border-emerald-300/70',
+                   )} />
+            <span>of <span className="font-mono">{lastPage}</span></span>
+            <Button size="sm" intent="ghost" type="submit">Go</Button>
+          </form>
           <div className="flex items-center gap-2">
+            <Button size="sm" intent="ghost" icon={ChevronsLeft}
+                    disabled={page <= 1}
+                    onClick={() => setPage(1)}>
+              First
+            </Button>
             <Button size="sm" intent="ghost" icon={ChevronLeft}
                     disabled={page <= 1}
                     onClick={() => setPage((p) => Math.max(1, p - 1))}>
@@ -628,6 +650,11 @@ export default function ShadeCardsManager({ canManage, canDelete, className }: P
                     disabled={page >= lastPage}
                     onClick={() => setPage((p) => Math.min(lastPage, p + 1))}>
               Next
+            </Button>
+            <Button size="sm" intent="ghost" icon={ChevronsRight}
+                    disabled={page >= lastPage}
+                    onClick={() => setPage(lastPage)}>
+              Last
             </Button>
           </div>
         </div>
