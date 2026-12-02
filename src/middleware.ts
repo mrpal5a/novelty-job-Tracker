@@ -190,7 +190,7 @@ export async function middleware(request: NextRequest) {
 export const config = {
   matcher: [
     // Match all paths except static files and Next.js internals
-    // (and the service worker, which the browser re-fetches to check for updates)
-    '/((?!_next/static|_next/image|favicon.ico|sw\\.js|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+    // (and Vercel's own /_vercel beacons, and the service worker, which the browser re-fetches to check for updates)
+    '/((?!_next/static|_next/image|_vercel|favicon.ico|sw\\.js|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
   ],
 };
