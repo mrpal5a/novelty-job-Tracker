@@ -446,13 +446,23 @@ export default function PlatesManager({ canManage, canManageMaterials = false }:
                     return (
                       <tr
                         key={plate.id}
-                        onClick={() => setViewing(plate)}
                         className={cn(
-                          'border-b border-white/8 hover:bg-black/[0.03] transition-colors cursor-pointer',
+                          'border-b border-white/8 hover:bg-black/[0.03] transition-colors',
                           i % 2 === 1 && 'bg-[var(--glass-bg)]',
                         )}
                       >
-                        <td className="px-2.5 py-1.5 font-semibold text-[var(--glass-ink)] truncate" title={plate.location ?? undefined}>{plate.location || '—'}</td>
+                        {/* Only the location opens the detail view. */}
+                        <td className="px-2.5 py-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setViewing(plate)}
+                            title={plate.location ?? undefined}
+                            aria-label={`View plate at ${plate.location || 'no location'}${ids[0] ? `, ${ids[0]}` : ''}`}
+                            className="block w-full min-h-11 text-left font-semibold text-[var(--glass-ink)] truncate underline-offset-2 hover:underline"
+                          >
+                            {plate.location || '—'}
+                          </button>
+                        </td>
                         <td className="px-2.5 py-1.5">
                           <p className="font-semibold text-[var(--glass-ink)] [overflow-wrap:anywhere]">
                             {plate.party || '—'}
@@ -471,17 +481,12 @@ export default function PlatesManager({ canManage, canManageMaterials = false }:
                           {plate.plate_date ? formatNumericDate(plate.plate_date) : '—'}
                         </td>
                         <td className="px-2.5 py-1.5">
-                          <button
-                            type="button"
-                            onClick={(e) => { e.stopPropagation(); setViewing(plate); }}
-                            aria-label={`View plate ${ids[0] ?? plate.item_name ?? ''}`.trim()}
-                            className="flex items-center gap-1.5 max-w-full min-h-11 text-left"
-                          >
+                          <div className="flex items-center gap-1.5 max-w-full">
                             <PlateIdChip ids={ids} />
-                          </button>
+                          </div>
                         </td>
                         {canManage && (
-                          <td className="px-2 py-1 text-right" onClick={(e) => e.stopPropagation()}>
+                          <td className="px-2 py-1 text-right">
                             {confirmId === plate.id ? (
                               <div className="inline-flex items-center gap-1">
                                 <button

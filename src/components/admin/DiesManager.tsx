@@ -502,9 +502,8 @@ export default function DiesManager({ canManage, canManageMaterials = false }: {
                     return (
                       <tr
                         key={die.id}
-                        onClick={() => setViewing(die)}
                         className={cn(
-                          'border-b transition-colors cursor-pointer',
+                          'border-b transition-colors',
                           isDamaged
                             ? 'border-red-200/70 bg-red-50 hover:bg-red-100/70'
                             : cn('border-white/8 hover:bg-black/[0.03]', i % 2 === 1 && 'bg-[var(--glass-bg)]'),
@@ -513,7 +512,17 @@ export default function DiesManager({ canManage, canManageMaterials = false }: {
                         <td className="sticky left-0 z-10 px-3 py-1.5 font-mono text-xs whitespace-nowrap bg-[var(--glass-bg-strong)] backdrop-blur-[14px] border-r border-white/8">
                           {srNoMap.get(die.id) ?? '—'}
                         </td>
-                        <td className="px-3 py-1.5 font-semibold text-[var(--glass-ink)] whitespace-nowrap">{die.location || '—'}</td>
+                        {/* Only the location opens the detail view. */}
+                        <td className="px-3 py-1.5 whitespace-nowrap">
+                          <button
+                            type="button"
+                            onClick={() => setViewing(die)}
+                            aria-label={`View die at ${die.location || 'no location'}, ${die.serial_no || die.job_name}`}
+                            className="min-h-11 text-left font-semibold text-[var(--glass-ink)] underline-offset-2 hover:underline"
+                          >
+                            {die.location || '—'}
+                          </button>
+                        </td>
                         <td className="px-3 py-1.5 font-semibold text-[var(--glass-ink)] min-w-[220px] whitespace-normal break-words">{die.job_name}</td>
                         <td className="px-3 py-1.5 font-mono whitespace-nowrap">{sizeOf(die) ?? '—'}</td>
                         <td className="px-3 py-1.5 font-mono whitespace-nowrap">{die.cylinder ?? '—'}</td>
@@ -526,21 +535,14 @@ export default function DiesManager({ canManage, canManageMaterials = false }: {
                             extra, red damaged. The name is in the tooltip and for
                             screen readers. */}
                         <td className="px-3 py-1.5 whitespace-nowrap" title={STATUS_LABEL[die.status] ?? die.status}>
-                          {/* The row opens the detail view; this button is the keyboard way in. */}
-                          <button
-                            type="button"
-                            onClick={(e) => { e.stopPropagation(); setViewing(die); }}
-                            aria-label={`View die ${die.serial_no || die.job_name}, ${STATUS_LABEL[die.status] ?? die.status}`}
-                            className="inline-flex items-center min-h-11 rounded-lg"
-                          >
-                            <StateChip
-                              label={die.serial_no ? die.serial_no.toUpperCase() : '—'}
-                              dot={STATUS_DOT[die.status]}
-                              className="font-mono text-xs text-[var(--glass-ink)]"
-                            />
-                          </button>
+                          <StateChip
+                            label={die.serial_no ? die.serial_no.toUpperCase() : '—'}
+                            dot={STATUS_DOT[die.status]}
+                            className="font-mono text-xs text-[var(--glass-ink)]"
+                          />
+                          <span className="sr-only">, {STATUS_LABEL[die.status] ?? die.status}</span>
                         </td>
-                        <td className="px-3 py-1.5 text-center whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                        <td className="px-3 py-1.5 text-center whitespace-nowrap">
                           {canManage && (
                             <div className="inline-flex items-center gap-1.5">
                               <button
