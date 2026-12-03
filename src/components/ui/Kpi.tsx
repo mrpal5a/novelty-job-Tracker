@@ -27,7 +27,7 @@ export function Kpi({ label, value, delta, loading, active, onClick }: Props) {
     <>
       <span className={cn('text-[13px]', active ? 'font-semibold text-brand-ink' : 'text-brand-muted')}>{label}</span>
       <span className="font-mono text-[22px] font-semibold leading-7 tracking-[-0.02em] text-brand-ink sm:text-[26px] sm:leading-8">{loading ? '—' : value}</span>
-      <span className={cn('text-xs', delta?.tone === 'good' ? 'text-brand-success' : delta?.tone === 'bad' ? 'text-brand-warning' : 'text-brand-muted')}>
+      <span className={cn('min-h-4 text-xs', loading && 'min-h-8', delta?.tone === 'good' ? 'text-brand-success' : delta?.tone === 'bad' ? 'text-brand-warning' : 'text-brand-muted')}>
         {loading ? ' ' : delta?.text}
       </span>
     </>

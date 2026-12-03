@@ -29,7 +29,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { ConfirmModal, ModalShell } from './modals';
 
 type AvailableJob = { id: string; po_number: string; job_name: string | null; party: string; label_qty: number | null };
-type BoardData = { machines: Machine[]; queue: MachineQueueItem[]; available_jobs: AvailableJob[] };
+export type BoardData = { machines: Machine[]; queue: MachineQueueItem[]; available_jobs: AvailableJob[] };
 type Mutate = (fn: () => Promise<Response>, okMsg?: string) => Promise<boolean>;
 
 const btnPrimary = 'inline-flex min-h-11 items-center gap-2 rounded-[10px] bg-brand-primary px-4 text-sm font-semibold text-white transition-colors hover:bg-brand-primary-hover disabled:opacity-40';
@@ -37,9 +37,18 @@ const btnGhost   = 'inline-flex min-h-11 items-center gap-2 rounded-[10px] borde
 const fieldCls   = 'h-11 w-full rounded-[10px] border border-brand-border bg-white px-3 text-sm normal-case tracking-normal text-brand-ink focus:border-brand-primary focus:outline-none focus:shadow-[0_0_0_4px_rgba(16,85,63,0.14)]';
 const lblCls     = 'flex flex-col gap-1.5 text-[10px] font-medium uppercase tracking-[0.025em] text-brand-muted';
 
+// Plant time (IST) whatever the clock of the machine rendering it: the board
+// is rendered on the server (UTC) first, then in the browser.
+const istFmt = (opts: Intl.DateTimeFormatOptions) =>
+  new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour12: false, ...opts });
+const IST_TIME = istFmt({ hour: '2-digit', minute: '2-digit' });
+const IST_DAY  = istFmt({ day: '2-digit', month: 'short' });
+const istTime = (ms: number) => IST_TIME.format(ms);
+const istDayTime = (ms: number) => `${IST_DAY.format(ms)} ${istTime(ms)}`;
+
 /** "14:20" today, "06 Oct 02:24" on any other day. */
 const etaLabel = (ms: number, now: number) =>
-  format(new Date(ms), new Date(ms).toDateString() === new Date(now).toDateString() ? 'HH:mm' : 'dd MMM HH:mm');
+  IST_DAY.format(ms) === IST_DAY.format(now) ? istTime(ms) : istDayTime(ms);
 
 const STATE = {
   running: { label: 'Running',     dot: 'bg-[#10B981] shadow-[0_0_0_4px_rgba(16,185,129,0.18)]', text: 'text-brand-success' },
@@ -50,9 +59,10 @@ const STATE = {
 type Props = {
   canManage:   boolean;
   utilisation: MachineUtilisationReport;
+  initialBoard?: BoardData; // rendered with the page, so nothing jumps on load
 };
 
-export default function MachinesView({ canManage, utilisation }: Props) {
+export default function MachinesView({ canManage, utilisation, initialBoard }: Props) {
   const queryClient = useQueryClient();
   const query = useQuery({
     queryKey: ['machines', ''],
@@ -61,6 +71,9 @@ export default function MachinesView({ canManage, utilisation }: Props) {
       if (!res.ok) throw new Error('Failed to load machines');
       return (await res.json()) as BoardData;
     },
+    initialData: initialBoard,
+    // Fresh from the server: no second fetch on mount; the minute poll goes on.
+    staleTime: initialBoard ? 30_000 : 0,
     refetchInterval: 60_000,
   });
 
@@ -456,14 +469,15 @@ function QueueCard({ machine, snap, now, availableJobs, queuedAnywhere, canManag
             <p className="truncate text-[13px] text-brand-muted">
               <span className="font-mono">{printing.jobs?.po_number}</span>
               {printing.jobs?.job_name && ` · ${printing.jobs.job_name}`}
-              {printing.started_at && <> · started <span className="font-mono">{format(new Date(printing.started_at), 'HH:mm')}</span></>}
+              {printing.started_at && <> · started <span className="font-mono">{istTime(Date.parse(printing.started_at))}</span></>}
             </p>
           </div>
           <div className="text-right">
             <p className="font-mono text-sm font-semibold text-brand-ink">
               {printing.jobs?.label_qty != null ? formatQty(printing.jobs.label_qty) : '—'}
             </p>
-            <p className="font-mono text-xs text-brand-muted">
+            {/* Worked out from the clock, which moves between server and browser. */}
+            <p className="font-mono text-xs text-brand-muted" suppressHydrationWarning>
               {snap.etaMs ? `ETA ${etaLabel(snap.etaMs, now)}` : ''}
             </p>
           </div>
@@ -545,7 +559,8 @@ function QueueCard({ machine, snap, now, availableJobs, queuedAnywhere, canManag
                   </p>
                   <p
                     className="font-mono text-xs text-brand-muted"
-                    title={startAt ? `Starts about ${format(new Date(startAt), 'dd MMM, HH:mm')}` : undefined}
+                    title={startAt ? `Starts about ${istDayTime(startAt)}` : undefined}
+                    suppressHydrationWarning
                   >
                     {run ? `~${formatDuration(run)}` : '—'}
                   </p>

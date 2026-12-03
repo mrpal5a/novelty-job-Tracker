@@ -205,7 +205,8 @@ export default function ReportsView() {
   return (
     <div className="space-y-6">
       <div>
-        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        {/* min-h-11: the sync line's 44px button arrives with the data. */}
+        <div className="flex min-h-11 flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
           <h1 className="text-[22px] leading-7 sm:text-[30px] sm:leading-9 font-semibold tracking-[-0.025em] text-brand-ink">Reports</h1>
           {q.data && (
             <span className="inline-flex flex-wrap items-center gap-x-2 font-mono text-xs text-brand-muted">
@@ -289,7 +290,7 @@ export default function ReportsView() {
             </button>
           )}
         </div>
-        <p className="text-[13px] text-brand-muted" aria-live="polite">
+        <p className="min-h-5 text-[13px] text-brand-muted" aria-live="polite">
           {a ? <>
             <B>{periodLabel(a.period)}</B>
             {unit && <> · {unitLabel(unit)}</>}{partyName && <> · {partyName}</>}
@@ -345,7 +346,14 @@ function Body({ a, d, unit, who, onUnit, onWho }: {
           </div>
         ) : (
           <>
-            {a && <Insights a={a} d={d} unit={unit} onTab={setTab} />}
+            {/* Held open while loading: the card arriving above pushed the
+                whole overview down (layout shift 0.13). */}
+            {a ? <Insights a={a} d={d} unit={unit} onTab={setTab} /> : (
+              <section aria-hidden="true" className={cn(CARD, 'p-5 sm:p-6')}>
+                <h2 className="text-base font-semibold text-brand-ink">What stands out</h2>
+                <Skeleton rows={8} />
+              </section>
+            )}
             {a && a.duplicates.length > 0 && <Duplicates list={a.duplicates} />}
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-[3fr_2fr]">
               <ChangeBridge a={a} />

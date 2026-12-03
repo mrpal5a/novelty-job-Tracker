@@ -8,7 +8,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { requireDept } from '@/lib/api/machineBoard';
+import { getMachineBoard, requireDept } from '@/lib/api/machineBoard';
 import { canDeptManageMachineBoard } from '@/lib/constants/departments';
 
 export async function GET(request: NextRequest) {
@@ -18,26 +18,7 @@ export async function GET(request: NextRequest) {
   const admin = createAdminClient();
   const date  = request.nextUrl.searchParams.get('date');
 
-  const [machinesRes, queueRes, jobsRes] = await Promise.all([
-    admin.from('machines')
-      .select('*')
-      .eq('is_retired', false)
-      .order('created_at'),
-    admin.from('machine_queue_items')
-      .select('*, jobs(po_number, job_name, party, label_qty, urgent_priority)')
-      .neq('status', 'done')
-      .order('position'),
-    // Only jobs whose job card is done are queueable. The !inner join is the
-    // filter: a job with no 'Job Card Done' stamp has no matching row, so it
-    // drops out of the list entirely rather than appearing and failing on add.
-    // Prepress owns that stage — nothing reaches a press before they finish.
-    admin.from('jobs')
-      .select('id, po_number, job_name, party, label_qty, job_stage_timestamps!inner(stage)')
-      .eq('is_closed', false)
-      .not('status', 'in', '("Dispatched","PO Closed")')
-      .eq('job_stage_timestamps.stage', 'Job Card Done')
-      .order('created_at', { ascending: false }),
-  ]);
+  const board = await getMachineBoard();
 
   // Printing history for one calendar day (IST — the plant's local day)
   let history = null;
@@ -54,9 +35,7 @@ export async function GET(request: NextRequest) {
   }
 
   return NextResponse.json({
-    machines:       machinesRes.data ?? [],
-    queue:          queueRes.data ?? [],
-    available_jobs: jobsRes.data ?? [],
+    ...board,
     history,
   });
 }

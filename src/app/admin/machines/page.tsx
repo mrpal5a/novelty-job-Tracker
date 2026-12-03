@@ -7,7 +7,8 @@ import { getMachineUtilisation, istToday, istDaysBefore } from '@/lib/api/machin
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getClaimsUser } from '@/lib/supabase/claims';
 import { getDeptPermissions, canDeptManageMachineBoard } from '@/lib/constants/departments';
-import MachinesView from '@/components/admin/MachinesView';
+import MachinesView, { type BoardData } from '@/components/admin/MachinesView';
+import { getMachineBoard } from '@/lib/api/machineBoard';
 import MachineUtilisationReport from '@/components/admin/MachineUtilisationReport';
 import { deptKeyOf } from '@/lib/identity';
 
@@ -25,14 +26,17 @@ export default async function MachinesPage() {
 
   // Month to date for the card; the last 7 IST days for the report's default.
   const today = istToday();
-  const [month, week] = await Promise.all([
+  // The board too: rendered with the page, the cards and queue don't push
+  // the report down when they arrive (layout shift was 0.16).
+  const [month, week, board] = await Promise.all([
     getMachineUtilisation(`${today.slice(0, 8)}01`, today),
     getMachineUtilisation(istDaysBefore(today, 6), today),
+    getMachineBoard(),
   ]);
 
   return (
     <div className="flex flex-col gap-10">
-      <MachinesView canManage={canDeptManageMachineBoard(perms)} utilisation={month} />
+      <MachinesView canManage={canDeptManageMachineBoard(perms)} utilisation={month} initialBoard={board as BoardData} />
 
       <section aria-labelledby="util-report-title" className="flex flex-col gap-4">
         <div className="flex flex-col gap-1">
