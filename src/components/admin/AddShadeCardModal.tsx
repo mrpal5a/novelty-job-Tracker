@@ -49,7 +49,7 @@ type DuplicateHit = {
   cards: ShadeCard[];
   /** Every match, not just the page returned — the list is capped for display. */
   total: number;
-  basis: 'pm_code' | 'product_name';
+  basis: 'pm_code' | 'product_name' | 'shade_card_number';
 };
 
 /** Ask the register whether anything already matches. Reuses the list
@@ -271,6 +271,30 @@ export default function AddShadeCardModal({ mode, card, onClose, onSaved }: Prop
     return () => { cancelled = true; clearTimeout(timer); };
   }, [pmCode, productName, mode]);
 
+  // ── Shade card # is one card's own ──────────────────────────
+  // Every mode: a number typed on an edit or a revision can clash too. Only
+  // current versions count (a revision keeps its card's number), and never
+  // the card being edited or revised itself.
+  const [numberTaken, setNumberTaken] = useState<DuplicateHit | null>(null);
+
+  useEffect(() => {
+    const n = shadeCardNumber.trim();
+    if (!n) {
+      setNumberTaken(null);
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      const hit = await lookupExisting('shade_card_number', n);
+      // Digits are matched exactly by the API; anything else is a contains
+      // search, so keep only the exact number.
+      const cards = (hit?.cards ?? []).filter((c) =>
+        c.id !== card?.id && c.shade_card_number?.trim().toUpperCase() === n.toUpperCase());
+      if (!cancelled) setNumberTaken(cards.length ? { cards, total: cards.length, basis: 'shade_card_number' } : null);
+    }, 350);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [shadeCardNumber, card?.id]);
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
 
@@ -426,6 +450,8 @@ export default function AddShadeCardModal({ mode, card, onClose, onSaved }: Prop
               <input
                 id="sc-number" className={inputCls} value={shadeCardNumber}
                 onChange={(e) => setShadeCardNumber(e.target.value)}
+                aria-invalid={numberTaken ? true : undefined}
+                aria-describedby={numberTaken ? 'sc-number-taken' : undefined}
               />
             </div>
 
@@ -438,6 +464,7 @@ export default function AddShadeCardModal({ mode, card, onClose, onSaved }: Prop
             </div>
           </div>
 
+          {numberTaken && <div id="sc-number-taken"><DuplicateCallout hit={numberTaken} /></div>}
           {dupes && <DuplicateCallout hit={dupes} />}
 
           {/* Status — the party's approval, and whether the physical card exists.
@@ -566,10 +593,14 @@ function DuplicateCallout({ hit }: { hit: DuplicateHit }) {
         <strong className="font-semibold">
           {total} card{total === 1 ? '' : 's'}
         </strong>{' '}
-        {basis === 'pm_code'
-          ? <>already {total === 1 ? 'carries' : 'carry'} this PM code.</>
-          : <>already {total === 1 ? 'has' : 'have'} a matching product name.</>}
-        {' '}Check the party before adding another.
+        {basis === 'shade_card_number'
+          ? <>already {total === 1 ? 'has' : 'have'} shade card # {cards[0]?.shade_card_number}. Each card needs its own number: give this one another.</>
+          : <>
+              {basis === 'pm_code'
+                ? <>already {total === 1 ? 'carries' : 'carry'} this PM code.</>
+                : <>already {total === 1 ? 'has' : 'have'} a matching product name.</>}
+              {' '}Check the party before adding another.
+            </>}
       </p>
 
       <ul className="space-y-1.5">
