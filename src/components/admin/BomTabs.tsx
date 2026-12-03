@@ -13,10 +13,16 @@
 import { useState } from 'react';
 import { cn } from '@/lib/utils';
 import { useBomPendingCount } from '@/hooks/useBadgeCounts';
+import dynamic from 'next/dynamic';
+import { SkeletonText } from '@/components/ui/Skeleton';
 import BomCostingTable from './BomCostingTable';
-import BomRequestsList from './BomRequestsList';
-import BomMaterialsManager from './BomMaterialsManager';
-import PaperStockManager from './PaperStockManager';
+
+// Costing opens first; the other three sheets load when their tab is picked,
+// so the page's first download carries only the one on screen.
+const tabLoading = () => <SkeletonText lines={6} />;
+const BomRequestsList     = dynamic(() => import('./BomRequestsList'),     { loading: tabLoading });
+const BomMaterialsManager = dynamic(() => import('./BomMaterialsManager'), { loading: tabLoading });
+const PaperStockManager   = dynamic(() => import('./PaperStockManager'),   { loading: tabLoading });
 
 type Tab = 'costing' | 'requests' | 'inventory' | 'materials';
 

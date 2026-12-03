@@ -31,6 +31,7 @@ import { createPortal } from 'react-dom';
 import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import { Search, Send, Check, Undo2, SplitSquareHorizontal, Loader2, PackageMinus, PackageCheck, RotateCcw } from 'lucide-react';
 import { useFitToViewport } from '@/hooks/useFitToViewport';
+import { useIsDesk } from '@/hooks/useIsDesk';
 import toast from 'react-hot-toast';
 import { cn, formatQty, formatNumericDate } from '@/lib/utils';
 import { materialExpense, orderDifference, formatInr, marginPercent, costingTotals, parseInputNumber } from '@/lib/bom';
@@ -147,6 +148,9 @@ export default function BomCostingTable({ canDecide, canSeeTotals, canSeeRates }
   const exportColumns = canSeeRates ? EXPORT_COLUMNS : EXPORT_COLUMNS.filter((c) => !RATE_EXPORT_HEADERS.includes(c.header));
   // The table scrolls, not the page — see useFitToViewport.
   const fitRef = useFitToViewport<HTMLDivElement>();
+  // One layout at a time: a month is ~500 jobs, and drawing the phone cards
+  // and the desk sheet both re-rendered ~1,000 rows on every keystroke.
+  const isDesk = useIsDesk();
   const queryClient = useQueryClient();
 
   const [search, setSearch] = useState('');
@@ -490,7 +494,7 @@ export default function BomCostingTable({ canDecide, canSeeTotals, canSeeRates }
       ) : (
         <>
           {/* Phone: one card per job, inputs stacked */}
-          <ul className="sm:hidden space-y-3">
+          {!isDesk && <ul className="space-y-3">
             {rows.map((row) => {
               const draft = draftFor(row);
               const dirty = row.job.id in drafts;
@@ -546,10 +550,10 @@ export default function BomCostingTable({ canDecide, canSeeTotals, canSeeRates }
                 </li>
               );
             })}
-          </ul>
+          </ul>}
 
           {/* Desk: the sheet, header pinned, rows scrolling */}
-          <div className="hidden sm:block rounded-xl glass overflow-hidden">
+          {isDesk && <div className="rounded-xl glass overflow-hidden">
             <div ref={fitRef} className="table-scroll-wrapper relative max-h-[70vh] overflow-y-auto">
               <table className="w-full min-w-[1080px] border-collapse text-sm [&_td]:px-2 [&_th]:px-2">
                 <thead>
@@ -628,7 +632,7 @@ export default function BomCostingTable({ canDecide, canSeeTotals, canSeeRates }
                 </tbody>
               </table>
             </div>
-          </div>
+          </div>}
 
           {hasMore && (
             <div className="flex justify-center pt-1">

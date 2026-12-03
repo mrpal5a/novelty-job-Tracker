@@ -138,8 +138,6 @@ export default async function ShadeCardDetailPage(
         </p>
       </div>
 
-      <div className="glass rounded-xl p-5"><RelatedRecords kind="shade_card" id={card.id} /></div>
-
       {/* ── approval trail ───────────────────────────────────── */}
       <div className="glass rounded-xl p-5">
         <h2 className="text-sm font-semibold text-[var(--glass-ink)] mb-3">Approval trail</h2>
@@ -170,6 +168,11 @@ export default async function ShadeCardDetailPage(
           </ol>
         )}
       </div>
+
+      {/* Last on the page: it loads in the browser after everything else, and
+          growing at the bottom moves nothing (above the trail it pushed the
+          trail down — a layout shift Speed Insights scored this page on). */}
+      <div className="glass rounded-xl p-5"><RelatedRecords kind="shade_card" id={card.id} /></div>
     </div>
   );
 }
