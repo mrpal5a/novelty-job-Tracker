@@ -184,9 +184,9 @@ export function splitColors(colors: (string | null)[] | null, total: number | nu
   return { colors: list.filter((c) => !isVarnish(c)), varnish: list.filter(isVarnish).join(' + ') || null };
 }
 
-/** "ROTO - 93": what the card prints. The exact die is what's saved. */
+/** "ROTO - 93" or "FLAT - 12": what the card prints. The exact die is what's saved. */
 export function dieLabel(d: DieRef): string {
-  return `${d.type} - ${d.die.location?.trim() || d.die.serial_no || '—'}`;
+  return `${d.type === 'FLATBED' ? 'FLAT' : 'ROTO'} - ${d.die.location?.trim() || d.die.serial_no || '—'}`;
 }
 
 /** One option fills itself, several wait, a pick wins. */
@@ -213,7 +213,8 @@ export function namesMaterial(full: string, material: string): boolean {
 // "AM89240", "SMP2239NF-1", "AM21450(INT)F": one word with a run of digits; "80GSM" is a weight.
 const isPaperCode = (v: string) => /^[A-Z]*\d{3,}[A-Z0-9-]*(\([A-Z]+\)[A-Z0-9-]*)?$/i.test(v.trim()) && !/GSM$/i.test(v.trim());
 
-/** The exact die. A die linked to the plate is the answer; otherwise the ones
+/** The exact die. The die linked to the plate (roto or flatbed, never both)
+ *  is the answer; otherwise the ones
  *  of that size and cylinder, best first (ties: the plate's material). One match fills itself only when
  *  its ups agree with the plate (dies record them per round or across). */
 function resolveDie(s: JobCardSources, plate: Plate, layout: Layout | null, dieId?: string | null): Choice<DieRef> {
@@ -228,11 +229,18 @@ function resolveDie(s: JobCardSources, plate: Plate, layout: Layout | null, dieI
     .filter((d) => d.status !== 'DAMAGE' && d.id !== linked?.id)
     .sort((x, y) => rank(x) - rank(y));
   const rotos = linked ? [linked, ...matches] : matches;
-  const options = rotos.length ? rotos.map(roto) : flatbedDiesFor(s.flatbedDies, a, b).map(flat);
+  const linkedFlat = s.flatbedDies.find((d) => d.id === plate.flatbed_die_id);
+  const flats = flatbedDiesFor(s.flatbedDies, a, b).filter((d) => d.id !== linkedFlat?.id);
+  const options = [
+    ...rotos.map(roto),
+    ...(linkedFlat ? [linkedFlat] : []).map(flat),
+    ...(rotos.length ? [] : flats.map(flat)),
+  ];
 
   const picked = dieId ? [...s.dies.map(roto), ...s.flatbedDies.map(flat)].find((o) => o.id === dieId) : undefined;
   if (picked) return { value: picked, source: 'picked', options };
   if (linked) return { value: roto(linked), source: 'auto', options };
+  if (linkedFlat) return { value: flat(linkedFlat), source: 'auto', options };
 
   const only = options.length === 1 ? options[0] : null;
   if (only && (only.type === 'FLATBED' || !upsAgree(only.die))) {
@@ -472,7 +480,8 @@ export function plateUpdates(plate: Plate, die: DieRef | null, typed: { colors?:
   if (typed.material && !plate.material?.trim()) out.push({ material: typed.material });
   if (typed.direction && !plate.direction && DIRECTIONS.includes(typed.direction)) out.push({ direction: typed.direction });
   if (typed.rollSheet && !plate.roll_sheet) out.push({ roll_sheet: typed.rollSheet });
-  if (!plate.die_id && die?.type === 'ROTO' && (blank(plate) || blank(die.die) || LAYOUT_KEYS.every((k) => plate[k] === die.die[k]))) out.push({ die_id: die.id });
+  if (!plate.die_id && !plate.flatbed_die_id && die?.type === 'ROTO' && (blank(plate) || blank(die.die) || LAYOUT_KEYS.every((k) => plate[k] === die.die[k]))) out.push({ die_id: die.id });
+  if (!plate.die_id && !plate.flatbed_die_id && die?.type === 'FLATBED') out.push({ flatbed_die_id: die.id });
   if (typed.acrossGap != null && typed.acrossGap >= 0 && typed.acrossGap !== plate.across_gap) out.push({ across_gap: typed.acrossGap });
   return out;
 }

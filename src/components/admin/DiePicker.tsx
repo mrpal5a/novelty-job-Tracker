@@ -10,7 +10,7 @@ import { createPortal } from 'react-dom';
 import { cn, formatAdminDate, formatNumericDate } from '@/lib/utils';
 import { StateChip } from '@/components/ui/StateChip';
 import { layoutPair, materialKey, sameMaterial, type DieUps } from '@/lib/plateDie';
-import type { Die } from '@/lib/types';
+import type { Die, FlatbedDie } from '@/lib/types';
 import { STATUS_DOT, STATUS_LABEL } from './DieDetailModal';
 
 const CARD_W = 300;
@@ -192,6 +192,38 @@ export default function DiePicker({ found, material, value, linked, onPick }: Pr
         </div>
       )}
     </>
+  );
+}
+
+/** Flatbed dies of the plate's size, either way round: location, size, ups. */
+export function FlatbedDiePicker({ found, value, linked, onPick }: {
+  found: FlatbedDie[];
+  value: string;           // flatbed_die_id, '' when not linked
+  linked?: FlatbedDie;     // may no longer fit the size typed
+  onPick: (id: string) => void;
+}) {
+  const name = useId();
+  const inList = found.some((d) => d.id === value);
+  const rows = linked && !inList ? [linked, ...found] : found;
+  return (
+    <div className="relative max-h-64 overflow-y-auto rounded-lg border border-[var(--field-border)] bg-[var(--field-bg)] divide-y divide-black/[0.06]">
+      <Row name={name} checked={!value} onPick={() => onPick('')}>
+        <span className="text-sm text-[var(--glass-ink)]">Not linked</span>
+      </Row>
+      {rows.map((d) => (
+        <Row key={d.id} name={name} checked={d.id === value} onPick={() => onPick(d.id)}>
+          <span className="min-w-0 flex-1">
+            <span className="flex flex-wrap items-center gap-x-2 text-sm font-semibold text-[var(--glass-ink)]">
+              Location {d.location || 'not recorded'}
+              {d.id === value && !inList && <span className="text-xs text-amber-800">Other size</span>}
+            </span>
+            <span className="block font-mono text-xs text-[var(--glass-muted)] break-words">
+              {[`${d.length ?? '—'} × ${d.width ?? '—'} mm`, `${d.ups ?? '—'} ups`].join(' · ')}
+            </span>
+          </span>
+        </Row>
+      ))}
+    </div>
   );
 }
 

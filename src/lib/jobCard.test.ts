@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { artworkRow, resolveJobCard, layoutsFor, materialWidth, rollMetres, labelsPerRollFor, splitColors, dieLabel, jobCardFrom, freezeCard, lineOfManual, manualFrom, namesMaterial, cardNumberOf, plateUpdates, lineCardState, type JobCardRow, type JobCardSources } from './jobCard';
-import type { Die, Plate } from '@/lib/types';
+import type { Die, FlatbedDie, Plate } from '@/lib/types';
 
 // CENTURION EZ-100 ML, as saved on 2026-11-25, against the printed card.
 const plate = (over: Partial<Plate> = {}): Plate => ({
-  id: 'p1', die_id: null, total_colors: null, colors: null, party: 'UPL Ltd. A/c [Unit - 3]',
+  id: 'p1', die_id: null, flatbed_die_id: null, total_colors: null, colors: null, party: 'UPL Ltd. A/c [Unit - 3]',
   pm_code: '2000000081', item_name: 'CENTURION EZ-100 ML BOTTLE LABEL_IN - 2000000081',
   across_size: '132', around_size: '70', cylinder: 88, material: null, direction: null, roll_sheet: null, plate_id: '26AG06159', plate_date: '2026-03-16',
   label_per_round: 6, location: '3008', created_by: null, created_at: '', updated_at: '',
@@ -15,6 +15,10 @@ const die = (id: string, ups: number | null, over: Partial<Die> = {}): Die => ({
   shape: null, corner: null, serial_no: null, die_received_on: null, location: '93', status: 'IN USE',
   damage_date: null, damage_reason: null, created_by: null, created_at: '', updated_at: '',
   around_ups: null, around_gap: null, across_ups: null, across_gap: null, ...over,
+});
+const flatbed = (id: string, length: string, width: string, location: string | null = 'F7'): FlatbedDie => ({
+  id, serial_no: 1, length, width, repeat_length: null, ups: 4, gap: null, corner: null, shape: null,
+  location, die_received_on: null, created_by: null, created_at: '', updated_at: '',
 });
 const shade = (id: string, number: string, status: 'Approved' | 'Pending Approval' = 'Approved') =>
   ({ id, product_name: 'CENTURION', shade_card_number: number, status, making_status: 'Already Made' as const });
@@ -162,6 +166,15 @@ describe('worked-out boxes', () => {
   it('roll metres and die label', () => {
     expect(rollMetres(0, 2, 88)).toBeNull();
     expect(dieLabel({ type: 'ROTO', id: 'x', die: die('x', 1, { location: ' ', serial_no: 'BNK1' }) })).toBe('ROTO - BNK1');
+    expect(dieLabel({ type: 'FLATBED', id: 'f', die: flatbed('f', '70', '132') })).toBe('FLAT - F7');
+  });
+
+  it('a linked flatbed die fills the card as FLAT - location', () => {
+    const flat = centurion({ plates: [plate({ flatbed_die_id: 'f' })], flatbedDies: [flatbed('f', '132', '70')] });
+    const c = resolveJobCard(flat);
+    expect(c.die.source).toBe('auto');
+    expect(c.dieNumber.value).toBe('FLAT - F7');
+    expect(c.die.options.map((o) => o.id)).toEqual(['three', 'four', 'spare', 'f']);
   });
 });
 
@@ -263,6 +276,12 @@ describe('saving and repeating', () => {
     expect(plateUpdates(plate({ around_ups: 2, around_gap: 7.7, across_ups: 3, across_gap: 5 }), full, {})).toEqual([{ die_id: 'full' }]); // agree
     expect(plateUpdates(plate(), full, {})).toEqual([{ die_id: 'full' }]);  // the plate takes the die's
     expect(plateUpdates(plate({ die_id: 'x' }), full, { colors: ['', ' '], acrossGap: null })).toEqual([]);
+    const flat = { type: 'FLATBED' as const, id: 'f', die: flatbed('f', '70', '132') };
+    expect(plateUpdates(plate(), flat, {})).toEqual([{ flatbed_die_id: 'f' }]);
+    expect(plateUpdates(plate({ flatbed_die_id: 'g' }), flat, {})).toEqual([]);
+    // Never a second die: a plate on one kind isn't given the other.
+    expect(plateUpdates(plate({ die_id: 'x' }), flat, {})).toEqual([]);
+    expect(plateUpdates(plate({ flatbed_die_id: 'g' }), roto(die('three', 3)), {})).toEqual([]);
   });
 
   it('a line is green only when every card is issued, amber once edited, red before', () => {

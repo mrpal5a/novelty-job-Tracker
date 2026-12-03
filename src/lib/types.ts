@@ -198,6 +198,7 @@ export interface FlatbedDie {
 export interface Plate extends DieLayout {
   id: string;
   die_id: string | null;          // the roto die this plate runs with
+  flatbed_die_id: string | null;  // the flatbed die it can be cut on instead (migration 118)
   total_colors: number | null;    // 1–12, one plate per colour
   colors: (string | null)[] | null; // colour names in station order (migration 103)
   party: string;                  // PARTY

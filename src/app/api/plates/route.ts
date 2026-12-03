@@ -163,6 +163,8 @@ export async function POST(request: NextRequest) {
       label_per_round: optionalInt(body.label_per_round),
       location:        optionalText(body.location),
       die_id:          optionalText(body.die_id),
+      // Roto or flatbed, never both (migration 118): a roto pick wins.
+      flatbed_die_id:  optionalText(body.die_id) ? null : optionalText(body.flatbed_die_id),
       total_colors:    optionalInt(body.total_colors),
       colors:          colorsFrom(body.colors),
       ...layoutFrom(body),

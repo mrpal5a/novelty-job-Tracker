@@ -85,6 +85,16 @@ export async function PATCH(request: NextRequest, { params }: Params) {
   if ('die_id' in body) {
     updates.die_id = typeof body.die_id === 'string' ? body.die_id.trim() || null : null;
   }
+  if ('flatbed_die_id' in body) {
+    updates.flatbed_die_id = typeof body.flatbed_die_id === 'string' ? body.flatbed_die_id.trim() || null : null;
+  }
+  // A plate runs on a roto die or a flatbed die, never both (migration 118):
+  // linking one unlinks the other.
+  if (updates.die_id && updates.flatbed_die_id) {
+    return NextResponse.json({ error: 'Link a roto die or a flatbed die, not both' }, { status: 400 });
+  }
+  if (updates.die_id) updates.flatbed_die_id = null;
+  if (updates.flatbed_die_id) updates.die_id = null;
   Object.assign(updates, layoutFrom(body));
   if ('colors' in body) updates.colors = colorsFrom(body.colors);
 

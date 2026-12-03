@@ -15,18 +15,19 @@ import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/Button';
 import { ModalShell } from './modals';
 import { useUnchanged, NOTHING_CHANGED } from '@/hooks/useUnchanged';
-import type { Die, Plate } from '@/lib/types';
+import type { Die, FlatbedDie, Plate } from '@/lib/types';
 import { WithExample, WithUnit } from '@/components/ui/FieldAffix';
 import { usePmCodeLookup, fillIfUntouched } from '@/hooks/usePmCodeLookup';
-import { dieListQuery } from '@/lib/listQueries';
-import DiePicker from './DiePicker';
+import { dieListQuery, flatbedDieListQuery } from '@/lib/listQueries';
+import DiePicker, { FlatbedDiePicker } from './DiePicker';
 import PartySuggestInput from './PartySuggestInput';
-import { DIRECTIONS, FORMS, colorBoxes, dieUpsFor, widthGapMm, labelsPerRound, LAYOUT_KEYS } from '@/lib/plateDie';
+import { DIRECTIONS, FORMS, colorBoxes, dieUpsFor, flatbedDiesFor, widthGapMm, labelsPerRound, LAYOUT_KEYS } from '@/lib/plateDie';
 import MaterialSelect from '@/components/admin/MaterialSelect';
 import LayoutFields, { layoutState, type LayoutState } from './LayoutFields';
 import { useAutoFill } from '@/hooks/useAutoFill';
 
 const NO_DIES: Die[] = [];
+const NO_FLATBED: FlatbedDie[] = [];
 const COLOR_COUNTS = Array.from({ length: 12 }, (_, i) => i + 1);
 
 const inputCls = cn(
@@ -66,6 +67,7 @@ export default function AddPlateModal({ editing, copyOf, onClose, onSaved }: Pro
   const [colors,        setColors]        = useState(() => colorBoxes(from?.colors));
   const colorCount = Number(totalColors) || 0;
   const [dieId,         setDieId]         = useState(from?.die_id ?? '');
+  const [flatbedId,     setFlatbedId]     = useState(from?.flatbed_die_id ?? '');
   const [layout,        setLayout]        = useState<LayoutState>(() => layoutState(from));
   const [saving,        setSaving]        = useState(false);
 
@@ -90,6 +92,10 @@ export default function AddPlateModal({ editing, copyOf, onClose, onSaved }: Pro
     [allDies, acrossSize, aroundSize, cylinder, material],
   );
   const sized = parseFloat(acrossSize) > 0 && parseFloat(aroundSize) > 0 && parseFloat(cylinder) > 0;
+  // Flatbed dies have no cylinder: the two sizes, either way round, decide.
+  const flatbedQuery = useQuery(flatbedDieListQuery());
+  const allFlatbed = flatbedQuery.data ?? NO_FLATBED;
+  const flatbedFound = useMemo(() => flatbedDiesFor(allFlatbed, acrossSize, aroundSize), [allFlatbed, acrossSize, aroundSize]);
 
   // Width gap follows cylinder, width ups and width size; label per round
   // is height ups × width ups. A value typed by hand stays (useAutoFill).
@@ -102,11 +108,13 @@ export default function AddPlateModal({ editing, copyOf, onClose, onSaved }: Pro
   const resize = (set: (v: string) => void) => (v: string) => {
     set(v);
     if (copyOf && dieId === copyOf.die_id) setDieId('');
+    if (copyOf && flatbedId === copyOf.flatbed_die_id) setFlatbedId('');
   };
   // Picking a die brings its layout in, when it has one; the database then
   // keeps plate and die in step (migration 101).
   function pickDie(die: Die | null) {
     setDieId(die?.id ?? '');
+    if (die) setFlatbedId(''); // roto or flatbed, never both
     if (die && LAYOUT_KEYS.some((k) => die[k] != null)) setLayout(layoutState(die));
   }
 
@@ -131,6 +139,7 @@ export default function AddPlateModal({ editing, copyOf, onClose, onSaved }: Pro
     total_colors:    totalColors,
     colors:          colorCount ? colors.slice(0, colorCount) : null,
     die_id:          dieId,
+    flatbed_die_id:  flatbedId,
     ...layout,
   };
   const { unchanged } = useUnchanged(values);
@@ -345,6 +354,25 @@ export default function AddPlateModal({ editing, copyOf, onClose, onSaved }: Pro
                 : diesQuery.isError ? 'Couldn’t load the dies. Close and open this form to try again.'
                 : dieUps.dies.length === 0 ? 'No die of this size and cylinder.'
                 : `All dies of this size and cylinder${material.trim() ? ', same material first' : ''}. Hover to see a die, click to link it.`}
+            </p>
+          </fieldset>
+
+          {/* Some plates are cut on a flatbed die instead: same size, either way round. */}
+          <fieldset>
+            <legend><PlateLabel>Flatbed die</PlateLabel></legend>
+            <p className="text-[11px] text-[var(--glass-muted)] -mt-0.5 mb-1">Link a roto die or a flatbed die, not both. Picking one unlinks the other.</p>
+            <FlatbedDiePicker
+              found={flatbedFound}
+              value={flatbedId}
+              linked={allFlatbed.find((d) => d.id === flatbedId)}
+              onPick={(id) => { setFlatbedId(id); if (id) setDieId(''); }}
+            />
+            <p className="text-[11px] text-[var(--glass-muted)] mt-1" aria-live="polite">
+              {!(parseFloat(acrossSize) > 0 && parseFloat(aroundSize) > 0) ? 'Enter both sizes to list its flatbed dies.'
+                : flatbedQuery.isLoading ? 'Looking for flatbed dies…'
+                : flatbedQuery.isError ? 'Couldn’t load the flatbed dies. Close and open this form to try again.'
+                : flatbedFound.length === 0 ? 'No flatbed die of this size.'
+                : `Flatbed dies of ${acrossSize} × ${aroundSize}, either way round. Click one to link it.`}
             </p>
           </fieldset>
 

@@ -53,6 +53,8 @@ export default function PlateDetailModal({ plate, plateIds, onClose, onEdit, onD
   const failed  = rotoQuery.isError || flatbedQuery.isError;
   const roto = dieUpsFor(rotoQuery.data ?? [], across, around, plate.cylinder?.toString() ?? '', plate.material);
   const linkedDie = rotoQuery.data?.find((d) => d.id === plate.die_id);
+  const flatbedMatches = flatbedDiesFor(flatbedQuery.data ?? [], across, around);
+  const linkedFlatbed = flatbedQuery.data?.find((d) => d.id === plate.flatbed_die_id);
   const dies: MatchedDie[] = [
     ...(linkedDie ? [linkedDie, ...roto.dies.filter((d) => d.id !== linkedDie.id)] : roto.dies).map((d) => ({
       id: d.id,
@@ -64,12 +66,13 @@ export default function PlateDetailModal({ plate, plateIds, onClose, onEdit, onD
       linked: d.id === plate.die_id,
       href: dieHref(d),
     })),
-    ...flatbedDiesFor(flatbedQuery.data ?? [], across, around).map((d) => ({
+    ...(linkedFlatbed ? [linkedFlatbed, ...flatbedMatches.filter((d) => d.id !== linkedFlatbed.id)] : flatbedMatches).map((d) => ({
       id: d.id,
       kind: 'Flatbed' as const,
       location: d.location,
       detail: [`${d.length} × ${d.width} mm`, d.ups != null && `${d.ups} ups`, d.shape],
       status: null,
+      linked: d.id === plate.flatbed_die_id,
       href: `/admin/dies?tab=flatbed&field=size&q=${encodeURIComponent(d.length ?? '')}`,
     })),
   ];
@@ -127,6 +130,12 @@ export default function PlateDetailModal({ plate, plateIds, onClose, onEdit, onD
                 </dd>
               </div>
             ) : <Detail label="Roto die" value={plate.die_id ? 'Linked' : 'Not linked'} />}
+            <Detail
+              label={linkedFlatbed ? 'Flatbed die (linked)' : 'Flatbed die'}
+              value={linkedFlatbed
+                ? `Location ${linkedFlatbed.location || 'not recorded'} · ${linkedFlatbed.length ?? '—'} × ${linkedFlatbed.width ?? '—'} mm · ${linkedFlatbed.ups ?? '—'} ups`
+                : plate.flatbed_die_id ? 'Linked' : 'Not linked'}
+            />
             <Detail label="Width" value={layoutPair(plate.around_ups, plate.around_gap)} mono />
             <Detail label="Height" value={layoutPair(plate.across_ups, plate.across_gap)} mono />
             <Detail label="Plate date" value={plate.plate_date ? formatNumericDate(plate.plate_date) : null} mono />
