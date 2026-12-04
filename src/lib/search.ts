@@ -74,6 +74,11 @@ function quote(pattern: string): string {
   return `"${pattern.replace(/["\\]/g, '\\$&')}"`;
 }
 
+/** `col.ilike."A",col.ilike."B"` for `.or(...)`: any of the values, whole and any case. */
+export function orEqualsAny(column: string, values: readonly string[]): string {
+  return values.map((v) => `${column}.ilike.${quote(escapeLike(v))}`).join(',');
+}
+
 /** `col1.ilike."%q%",col2.ilike."%q%"` for `.or(...)`. */
 export function orContains(columns: readonly string[], q: string): string {
   return orMatch(columns, [], q);

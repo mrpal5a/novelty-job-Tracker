@@ -34,3 +34,11 @@ export async function allPages<T>(page: (from: number, to: number) => Page<T>, p
   }
   return rows;
 }
+
+/** `items` in runs of `size` — a few hundred ids or values in one filter
+ *  would make the request URL too long for the API gateway. */
+export function chunks<T>(items: readonly T[], size = 100): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
+  return out;
+}

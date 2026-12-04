@@ -370,14 +370,14 @@ export default function JobSeparationManager({ canManage, canMakeCards, canManag
   // "Load more" click reached doesn't carry over to an unrelated query.
   useEffect(() => {
     setLimit(PAGE_SIZE);
-  }, [debouncedSearch, searchField, debouncedParty, range, unit]);
+  }, [debouncedSearch, searchField, debouncedParty, range, unit, sortField, sortDir]);
 
   // "Load more" just grows `limit` and re-fetches the whole 0..limit range
   // (the API has no real cursor), so it's one more dimension of the query
   // key rather than a separate pagination mechanism.
   const rowsQuery = useQuery({
     // Key + fetch live in lib/listQueries so the menu can warm this up.
-    ...jobSeparationListQuery({ search: debouncedSearch, field: searchField, range, party: debouncedParty, unit, limit }),
+    ...jobSeparationListQuery({ search: debouncedSearch, field: searchField, range, party: debouncedParty, unit, limit, sort: sortField, dir: sortDir }),
     placeholderData: keepPreviousData,
   });
   // A row someone else just added shows up without a manual refresh: every

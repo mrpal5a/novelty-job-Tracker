@@ -2,7 +2,7 @@
 // POST /api/job-separations/[id]/dispatch — labels dispatched against it.
 
 import { describe, it, expect } from 'vitest';
-import { signIn, respond, json, params, writes } from '@/test/api';
+import { signIn, respond, json, params, writes, queries } from '@/test/api';
 import { GET, POST } from './route';
 import { POST as DISPATCH } from './[id]/dispatch/route';
 
@@ -140,5 +140,32 @@ describe('GET /api/job-separations', () => {
     expect((await list())[0]).toMatchObject({ party: 'Acme', quantity: 5000, rate: null, order_value: null });
     signIn('Prepress');
     expect((await list())[0]).toMatchObject({ rate: 1.25, order_value: 6250 });
+  });
+
+  const orders = () => queries(LINES).at(-1)!.filters.filter(([f]) => f === 'order');
+  const sorted = async (qs: string) => GET(json(`/api/job-separations?range=all&${qs}`, 'GET'));
+
+  it('a header sort orders the whole range on the server, nulls last, ties by date then id', async () => {
+    signIn('Prepress');
+    await sorted('sort=job_status&dir=asc');
+    expect(orders()).toEqual([
+      ['order', 'job_status', { ascending: true, nullsFirst: false }],
+      ['order', 'created_at', { ascending: true }],
+      ['order', 'id'],
+    ]);
+  });
+
+  it('Sr No goes by PO month; unknown, Job Card Status and hidden prices keep the default', async () => {
+    signIn('Prepress');
+    await sorted('sort=sr_no&dir=desc');
+    expect(orders()[0]).toEqual(['order', 'po_date', { ascending: false, nullsFirst: false }]);
+    const DEFAULT = [['order', 'created_at', { ascending: false }], ['order', 'id']];
+    for (const qs of ['sort=jc_status', 'sort=drop%20table', '']) {
+      await sorted(qs);
+      expect(orders()).toEqual(DEFAULT);
+    }
+    signIn('Viewer');
+    await sorted('sort=order_value&dir=asc');
+    expect(orders()).toEqual(DEFAULT);
   });
 });

@@ -23,11 +23,13 @@ export type JobSeparationList = { rows: JobSeparation[]; hasMore: boolean; total
 
 export function jobSeparationListQuery({
   search = '', field = 'all', range = 'month', party = '', unit = '', limit = JOB_SEPARATION_PAGE_SIZE,
-}: { search?: string; field?: string; range?: string; party?: string; unit?: string; limit?: number } = {}) {
+  // The page's default sort (Sr No, newest first), so the menu warm-up matches.
+  sort = 'sr_no', dir = 'desc',
+}: { search?: string; field?: string; range?: string; party?: string; unit?: string; limit?: number; sort?: string; dir?: string } = {}) {
   return {
-    queryKey: ['job-separations', search, field, range, party, unit, limit] as const,
+    queryKey: ['job-separations', search, field, range, party, unit, limit, sort, dir] as const,
     queryFn: async ({ signal }: QueryFunctionContext): Promise<JobSeparationList> => {
-      const params = new URLSearchParams({ range, limit: String(limit) });
+      const params = new URLSearchParams({ range, limit: String(limit), sort, dir });
       if (search) {
         params.set('search', search);
         if (field !== 'all') params.set('field', field);

@@ -15,7 +15,7 @@ import { getDeptPermissions, canDeptManageJobSeparation, canDeptSeeDispatchedQty
 import { parseDateRange, rangeOrClause, parseLimit, type DateRange } from '@/lib/jobSeparationQuery';
 import { containsPattern, orContains, onSearchText, searchAsPhrase, searchTerms } from '@/lib/search';
 import { deptKeyOf } from '@/lib/identity';
-import { allPages } from '@/lib/api/allPages';
+import { allPages, chunks } from '@/lib/api/allPages';
 import { dispatchedPerLine } from '@/lib/api/dispatchedPerLine';
 import { isIsoDate } from '@/lib/jobViews';
 
@@ -57,6 +57,12 @@ const JOB_SEPARATION_SEARCH_FIELDS: Record<string, JobSeparationSearchField> = {
 };
 
 // ── GET ───────────────────────────────────────────────────────
+// Columns a header click may sort by on the server (sr_no maps to po_date).
+const JOB_SEPARATION_SORT_COLUMNS = new Set([
+  'party', 'po_no', 'po_date', 'pm_code', 'material_name', 'quantity', 'unit',
+  'job_status', 'rate', 'order_value', 'aw_send_to', 'created_at',
+]);
+
 export async function GET(request: NextRequest) {
   const supabase = await createServerSupabaseClient();
 
@@ -77,6 +83,10 @@ export async function GET(request: NextRequest) {
   const unitParam = searchParams.get('unit');
   const unit = unitParam === '1' || unitParam === '2' ? unitParam : null;
   const limit = parseLimit(searchParams.get('limit'));
+  // A header click sorts the whole date range here, not only the rows the
+  // page has loaded. Unknown / unsortable fields keep the default order.
+  const sortParam = searchParams.get('sort') ?? '';
+  const sortAsc = searchParams.get('dir') === 'asc';
 
   // ?sr_nos=AUG26-1,AUG26-7 — exact rows by Sr No, whatever their date: how
   // the Prepress to-do turns its #tags into links. Typed tags may be lower
@@ -137,23 +147,29 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  // Dispatched figures and money totals are Admin-granted features. The
-  // dispatch ledger doesn't depend on the rows, so it loads alongside them.
+  // Dispatched figures and money totals are Admin-granted features.
   const perms = await getDeptPermissions(deptKeyOf(user));
-  const dispatchedPromise = canDeptSeeDispatchedQty(perms) ? dispatchedPerLine() : null;
-  dispatchedPromise?.catch(() => {}); // reported below; never an unhandled rejection
-  const cardsPromise = jobCardStates();
 
   // limit + 1 rows, to know whether more exist. PostgREST hands back at most
   // 1000 rows a request, so past that it is read in slices — one request used
   // to stop at 1000 and report "no more" with rows still unread. `id` breaks
   // created_at ties so slices never overlap.
+  // Sort column: a whitelist, never a raw query value. Sr No ('NOV26-40')
+  // can't order as text, so it goes by PO month (po_date) — the page then
+  // orders the loaded rows by exact sequence. Job Card Status isn't a column
+  // (built from job_cards), and a price order would leak hidden prices, so
+  // those keep the default. Nulls last either way, as the page sorts them.
+  const sortColumn = sortParam === 'sr_no' ? 'po_date'
+    : (sortParam === 'rate' || sortParam === 'order_value') && !canDeptSeePrices(perms) ? null
+    : JOB_SEPARATION_SORT_COLUMNS.has(sortParam) ? sortParam : null;
   const SLICE = 1000;
   const all: { id: string }[] = [];
   for (let from = 0; from <= limit; from += SLICE) {
-    const { data, error } = await applyFilters(
-      admin.from('job_separations').select('*').order('created_at', { ascending: false }).order('id'),
-    ).range(from, Math.min(from + SLICE - 1, limit));
+    let ordered = admin.from('job_separations').select('*');
+    if (sortColumn) ordered = ordered.order(sortColumn, { ascending: sortAsc, nullsFirst: false });
+    // created_at then id: ties (many rows share a status) never straddle slices.
+    ordered = ordered.order('created_at', { ascending: sortColumn ? sortAsc : false }).order('id');
+    const { data, error } = await applyFilters(ordered).range(from, Math.min(from + SLICE - 1, limit));
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
     all.push(...(data ?? []));
     if ((data?.length ?? 0) < SLICE) break;
@@ -162,26 +178,35 @@ export async function GET(request: NextRequest) {
   const page = hasMore ? all.slice(0, limit) : all;
   const rows = canDeptSeePrices(perms) ? page : page.map((r) => ({ ...r, rate: null, order_value: null }));
 
-  try {
-    // The page shows one total for everything that matches. When it all fits
-    // on the page the browser adds it up; otherwise only the order values of
-    // the live (not cancelled) rows are read here — a few bytes a row.
-    let totalOrderValue: number | undefined;
-    if (hasMore && canDeptSeeMoneyTotals(perms)) {
-      const values = await allPages<{ order_value: number | null }>((from, to) => applyFilters(
-        admin.from('job_separations').select('order_value').is('cancelled_at', null).order('id').range(from, to),
-      ));
-      totalOrderValue = values.reduce((sum, r) => sum + (Number(r.order_value) || 0), 0);
-    }
+  // The page shows one total for everything that matches. When it all fits
+  // on the page the browser adds it up; otherwise the database adds up the
+  // live (not cancelled) rows and sends one number.
+  const TOTAL_SELECT: string = 'total:order_value.sum()';
+  async function orderTotal(): Promise<number> {
+    const { data, error } = await applyFilters(
+      // A plain string: the typed select parser hits TS2589 through applyFilters.
+      admin.from('job_separations').select(TOTAL_SELECT).is('cancelled_at', null),
+    );
+    if (!error) return Number((data as unknown as { total: number | null }[] | null)?.[0]?.total) || 0;
+    // PostgREST totals switched off (pgrst.db_aggregates_enabled): read the
+    // values and add them here — a few bytes a row, one request per 1000.
+    const values = await allPages<{ order_value: number | null }>((from, to) => applyFilters(
+      admin.from('job_separations').select('order_value').is('cancelled_at', null).order('id').range(from, to),
+    ));
+    return values.reduce((sum, r) => sum + (Number(r.order_value) || 0), 0);
+  }
 
-    const cards = await cardsPromise;
+  try {
+    // Only the shown lines' job cards and dispatches are read, all at once:
+    // the same work whether the table holds 2k lines or 50k.
+    const [totalOrderValue, cards, dispatched] = await Promise.all([
+      hasMore && canDeptSeeMoneyTotals(perms) ? orderTotal() : undefined,
+      jobCardStates(page.map((r) => r.id)),
+      page.length && canDeptSeeDispatchedQty(perms) ? dispatchedPerLine(page as JobSeparationKeys[]) : null,
+    ]);
     const marked = cards ? rows.map((r) => ({ ...r, job_card: cards.get(r.id) ?? 'none' })) : rows;
-    if (!rows.length || !dispatchedPromise) {
-      return NextResponse.json({ job_separations: marked, hasMore, totalOrderValue });
-    }
-    const dispatched = await dispatchedPromise;
     return NextResponse.json({
-      job_separations: marked.map((r) => ({ ...r, dispatched: dispatched.get(r.id) ?? null })),
+      job_separations: dispatched ? marked.map((r) => ({ ...r, dispatched: dispatched.get(r.id) ?? null })) : marked,
       hasMore,
       totalOrderValue,
     });
@@ -190,15 +215,15 @@ export async function GET(request: NextRequest) {
   }
 }
 
-// Each line's job card state. Null when it can't be read: the worksheet still
-// opens, its cards unmarked, rather than every line wrongly shown red.
-// ponytail: reads every card's state per request (a few hundred a month);
-// filter by the page's lines past ~20k cards.
-async function jobCardStates(): Promise<Map<string, JobCardState> | null> {
+type JobSeparationKeys = { id: string; po_no: string | null; pm_code: string | null; cancelled_at: string | null };
+
+// Each shown line's job card state. Null when it can't be read: the worksheet
+// still opens, its cards unmarked, rather than every line wrongly shown red.
+async function jobCardStates(lineIds: string[]): Promise<Map<string, JobCardState> | null> {
   try {
     const admin = createAdminClient();
-    const cards = await allPages<CardStateRow & { job_separation_id: string }>((from, to) => admin.from('job_cards')
-      .select('job_separation_id, card_number, issued_at, accepted_at, edited:details->>edited, edit_request').not('job_separation_id', 'is', null).order('id').range(from, to));
+    const cards = (await Promise.all(chunks(lineIds).map((part) => allPages<CardStateRow & { job_separation_id: string }>((from, to) => admin.from('job_cards')
+      .select('job_separation_id, card_number, issued_at, accepted_at, edited:details->>edited, edit_request').in('job_separation_id', part).order('id').range(from, to))))).flat();
     const byLine = new Map<string, CardStateRow[]>();
     for (const c of cards) byLine.set(c.job_separation_id, [...(byLine.get(c.job_separation_id) ?? []), c]);
     return new Map(Array.from(byLine, ([id, list]) => [id, lineCardState(list)]));
