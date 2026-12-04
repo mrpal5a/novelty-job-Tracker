@@ -53,7 +53,7 @@ type DuplicateHit = {
 };
 
 /** Ask the register whether anything already matches. Reuses the list
- *  endpoint's field-scoped search (?field=&search=, ilike '%…%', current
+ *  endpoint's field-scoped search (?field=&search=&match=contains, ilike '%…%', current
  *  versions only) rather than adding a second way to query the same table.
  *  Best-effort throughout: a failed check must never block card entry. */
 async function lookupExisting(
@@ -61,7 +61,7 @@ async function lookupExisting(
   value: string,
 ): Promise<DuplicateHit | null> {
   try {
-    const params = new URLSearchParams({ field: basis, search: value });
+    const params = new URLSearchParams({ field: basis, search: value, match: 'contains' });
     const res = await fetch(`/api/shade-cards?${params.toString()}`);
     if (!res.ok) return null;
 

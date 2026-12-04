@@ -21,7 +21,7 @@ import {
   isMakingStatus,
 } from '@/lib/constants/shadeCards';
 import { deptKeyOf } from '@/lib/identity';
-import { containsPattern, onSearchText, orContains, searchAsPhrase, searchTerms } from '@/lib/search';
+import { containsPattern, escapeLike, onSearchText, orContains, searchAsPhrase, searchTerms } from '@/lib/search';
 import { isIsoDate } from '@/lib/jobViews';
 
 /** Most cards one CSV export returns. */
@@ -62,6 +62,9 @@ export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const search = searchParams.get('search')?.trim() ?? '';
   const field  = searchParams.get('field')?.trim() ?? '';
+  // A picked field matches its whole value (Party "ITC" is ITC only); the
+  // add-card duplicate check asks for look-alikes with match=contains.
+  const partial = searchParams.get('match') === 'contains';
   const status = searchParams.get('status')?.trim() ?? '';
   const making = searchParams.get('making')?.trim() ?? '';
   const from   = searchParams.get('from')?.trim() ?? '';
@@ -107,7 +110,7 @@ export async function GET(request: NextRequest) {
       const column = searchColumnFor(field);
       // Shade # is a serial: "12" means card 12, not 112, 120 and 1012 too.
       if (column === 'shade_card_number' && /^\d+$/.test(search)) query = query.eq(column, search);
-      else if (column) query = query.ilike(column, containsPattern(search));
+      else if (column) query = query.ilike(column, partial ? containsPattern(search) : escapeLike(search));
       else if (terms) query = onSearchText(query, terms, asPhrase);
       // Only punctuation typed ("%"): matched as typed.
       else query = query.or(orContains(SHADE_CARD_SEARCH_COLUMNS, search));

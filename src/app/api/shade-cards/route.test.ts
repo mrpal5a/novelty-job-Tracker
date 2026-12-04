@@ -56,13 +56,25 @@ describe('GET /api/shade-cards', () => {
   it('a single field keeps them too', async () => {
     signIn('QC');
     await search({ search: 'Glypho (500 ml), 41% SL', field: 'product_name' });
-    expect(filters()).toContainEqual(['ilike', 'product_name', '%Glypho (500 ml), 41\\% SL%']);
+    expect(filters()).toContainEqual(['ilike', 'product_name', 'Glypho (500 ml), 41\\% SL']);
   });
 
   it('% and _ are text, not wildcards', async () => {
     signIn('QC');
     await search({ search: 'PM_1%', field: 'pm_code' });
-    expect(filters()).toContainEqual(['ilike', 'pm_code', '%PM\\_1\\%%']);
+    expect(filters()).toContainEqual(['ilike', 'pm_code', 'PM\\_1\\%']);
+  });
+
+  it('a picked field matches the whole value', async () => {
+    signIn('QC');
+    await search({ search: 'ITC', field: 'party' });
+    expect(filters()).toContainEqual(['ilike', 'party', 'ITC']);
+  });
+
+  it('match=contains (the add-card duplicate check) keeps the look-alikes', async () => {
+    signIn('QC');
+    await search({ search: 'ITC', field: 'party', match: 'contains' });
+    expect(filters()).toContainEqual(['ilike', 'party', '%ITC%']);
   });
 
   it('Shade # is a serial: digits match that card exactly, not 112 or 1012', async () => {
