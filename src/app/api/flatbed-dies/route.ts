@@ -14,7 +14,7 @@ import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getClaimsUser } from '@/lib/supabase/claims';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getDeptPermissions, canDeptManageDiesPlates } from '@/lib/constants/departments';
-import { containsPattern, orMatch, orSizePair } from '@/lib/search';
+import { escapeLike, orMatch, orSizePair } from '@/lib/search';
 import { FLATBED_DIE_SEARCH } from '@/lib/dieSearch';
 import { deptKeyOf } from '@/lib/identity';
 
@@ -68,7 +68,7 @@ export async function GET(request: NextRequest) {
       // 87 and 87.5, not 187 or 870.
       query = config.type === 'size'
         ? query.or(orMatch([], ['length', 'width'], search, tol))
-        : query.ilike(config.column, containsPattern(search));
+        : query.ilike(config.column, escapeLike(search)); // the whole value, any case
     } else {
       // "All fields" — shape, corner and location match loosely; length and
       // width match on the whole millimetre, as above.

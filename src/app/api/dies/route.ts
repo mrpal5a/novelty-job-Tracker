@@ -10,7 +10,7 @@ import { getClaimsUser } from '@/lib/supabase/claims';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getDeptPermissions, canDeptManageDiesPlates } from '@/lib/constants/departments';
 import { DIE_STATUSES, type DieStatus } from '@/lib/types';
-import { containsPattern, orMatch, orSizePair } from '@/lib/search';
+import { escapeLike, orMatch, orSizePair } from '@/lib/search';
 import { ROTO_DIE_SEARCH } from '@/lib/dieSearch';
 import { deptKeyOf } from '@/lib/identity';
 import { allPages } from '@/lib/api/allPages';
@@ -102,7 +102,7 @@ export async function GET(request: NextRequest) {
         // 210.84, not 1210 or 2100.
         query = config.type === 'size'
           ? query.or(orMatch([], ['length', 'width'], search, tol))
-          : query.ilike(config.column, containsPattern(search));
+          : query.ilike(config.column, escapeLike(search)); // the whole value, any case
       } else {
         // "All fields" — someone holding a die searches by whatever they can
         // read off it: the job it was cut for, its size, its material, its

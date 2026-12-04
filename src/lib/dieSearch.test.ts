@@ -36,6 +36,9 @@ describe('dieRowTest', () => {
   it('one field only looks there', () => {
     expect(roto('hemani', { field: 'location' })(d)).toBe(false);
     expect(roto('r4', { field: 'location' })(d)).toBe(true);
+    expect(roto('r', { field: 'location' })(d)).toBe(false); // the whole value, not part of it
+    expect(roto('hemani sticker', { field: 'job_name' })(d)).toBe(true);
+    expect(roto('hemani', { field: 'job_name' })(d)).toBe(false);
     expect(roto('146', { field: 'size' })(d)).toBe(true);
   });
 

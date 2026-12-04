@@ -3,7 +3,7 @@
 // API routes (which turn it into SQL) and the die pages (which hold every
 // die and filter in the browser, so results follow each key with no wait).
 
-import { matchRow, matchSizePair, type RowTest } from './search';
+import { escapeLike, likeRegExp, matchRow, matchSizePair, type RowTest } from './search';
 
 // Integer columns match the exact number: Postgres has no ILIKE for them
 // (see /api/dies). 'number' is the same for decimals (the height gap).
@@ -67,7 +67,11 @@ export function dieRowTest(
         return Number.isFinite(n) && v != null && Number(v) === n;
       });
     } else if (f?.type === 'size') tests.push(matchRow([], DIE_SIZE_COLUMNS, q, tolerance));
-    else if (f) tests.push(matchRow([f.column], [], q));
+    else if (f) {
+      // One text field picked: the whole value, any case — Location "12" is rack 12, not 112.
+      const whole = likeRegExp(escapeLike(q));
+      tests.push((row) => whole.test(String((row as Record<string, unknown>)[f.column] ?? '')));
+    }
     else tests.push(matchRow(config.allText, DIE_SIZE_COLUMNS, q, tolerance));
   }
   const a = sizeA.trim(), b = sizeB.trim();
