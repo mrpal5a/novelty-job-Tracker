@@ -43,7 +43,7 @@ export async function POST(request: NextRequest, { params }: Params) {
 
   const { data: existing, error: fetchError } = await admin
     .from('job_separations')
-    .select('id, cancelled_at')
+    .select('id, cancelled_at, job_status')
     .eq('id', id)
     .maybeSingle();   // .single() turns "no such row" into an error, and the 404 below into a 500
 
@@ -55,6 +55,14 @@ export async function POST(request: NextRequest, { params }: Params) {
   }
   if (existing.cancelled_at) {
     return NextResponse.json({ error: 'This row has already been cancelled' }, { status: 409 });
+  }
+  // A cancelled line keeps its Artwork Status forever (no edits after
+  // cancel), and leftover text there spoils sorting by that column.
+  if (existing.job_status?.trim()) {
+    return NextResponse.json(
+      { error: 'Clear the Artwork Status first, then cancel. The reason goes in the cancel box.' },
+      { status: 409 }
+    );
   }
 
   const { data, error } = await admin

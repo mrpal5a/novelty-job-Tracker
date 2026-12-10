@@ -93,6 +93,12 @@ describe('POST /api/job-separations/[id]/cancel', () => {
     expect(writes()).toHaveLength(0);
   });
 
+  it('409 while the Artwork Status still has text', async () => {
+    signIn('Prepress'); respond(() => ({ data: { ...ROW, job_status: ' PO CANCEL ' } }));
+    expect((await cancel({ reason: 'x' })).status).toBe(409);
+    expect(writes()).toHaveLength(0);
+  });
+
   it('404 for a line that does not exist', async () => {
     signIn('Prepress');
     expect((await cancel({ reason: 'x' })).status).toBe(404);

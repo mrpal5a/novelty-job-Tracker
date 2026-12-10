@@ -479,6 +479,15 @@ export default function JobSeparationManager({ canManage, canMakeCards, canManag
     }
   }
 
+  // Same rule as the cancel route: say so up front instead of after the reason is typed.
+  function startCancel(row: JobSeparation) {
+    if (row.job_status?.trim()) {
+      toast.error('Clear the Artwork Status first, then cancel. The reason goes in the cancel box.');
+      return;
+    }
+    setCancellingRow(row);
+  }
+
   async function cancelRow(row: JobSeparation, reason: string) {
     setBusyId(row.id);
     try {
@@ -890,7 +899,7 @@ export default function JobSeparationManager({ canManage, canMakeCards, canManag
                         ))}
 
                         <button
-                          onClick={() => setCancellingRow(row)}
+                          onClick={() => startCancel(row)}
                           disabled={busyId === row.id}
                           aria-label={`Cancel the job separation row for ${row.party}`}
                           className={cn(
@@ -1101,7 +1110,7 @@ export default function JobSeparationManager({ canManage, canMakeCards, canManag
                               ))}
 
                               <button
-                                onClick={() => setCancellingRow(row)}
+                                onClick={() => startCancel(row)}
                                 disabled={busyId === row.id}
                                 aria-label={`Cancel the job separation row for ${row.party}`}
                                 title="Cancel Job"
