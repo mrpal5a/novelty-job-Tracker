@@ -3,9 +3,12 @@
 // Uses cookies to read the authenticated session — never exposes service role key.
 
 import { createServerClient, type CookieOptions } from '@supabase/ssr';
-import { cookies } from 'next/headers';
 
 export async function createServerSupabaseClient() {
+  // Imported here, not at the top: lib/constants/departments.ts loads this file
+  // (lazily) and also reaches client bundles, where a static next/headers
+  // import fails the build. Same reason as lib/supabase/admin.ts.
+  const { cookies } = await import('next/headers');
   const cookieStore = await cookies();
 
   return createServerClient<any>(
