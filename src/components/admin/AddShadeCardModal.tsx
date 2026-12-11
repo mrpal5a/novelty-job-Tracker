@@ -618,7 +618,7 @@ function DuplicateCallout({ hit }: { hit: DuplicateHit }) {
               <span className="text-[var(--glass-muted)] italic">no card #</span>
             )}
             <Link
-              href={`/admin/shade-cards/${c.id}`}
+              href={`/admin/shade-cards/${c.id}`} prefetch={false}
               target="_blank"
               className={cn(
                 'font-medium text-[var(--glass-ink)] underline underline-offset-[3px]',

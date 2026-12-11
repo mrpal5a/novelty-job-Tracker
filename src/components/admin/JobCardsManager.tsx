@@ -119,7 +119,7 @@ export default function JobCardsManager({ canManage, canAccept }: { canManage: b
                 {cards.map((c, i) => (
                   <tr key={c.id} className={cn('relative border-b border-white/8 hover:bg-black/[0.03]', i % 2 === 1 && 'bg-[var(--glass-bg)]')}>
                     <td className="px-2.5 py-1">
-                      <Link href={`/admin/job-cards/${c.id}`} className="flex min-h-11 items-center font-mono font-semibold text-[var(--glass-ink)] after:absolute after:inset-0 [overflow-wrap:anywhere]">
+                      <Link href={`/admin/job-cards/${c.id}`} prefetch={false} className="flex min-h-11 items-center font-mono font-semibold text-[var(--glass-ink)] after:absolute after:inset-0 [overflow-wrap:anywhere]">
                         {listNumber(c) ?? 'No number yet'}
                       </Link>
                     </td>
@@ -142,7 +142,7 @@ export default function JobCardsManager({ canManage, canAccept }: { canManage: b
         <ul className="space-y-3">
           {cards.map((c) => (
             <li key={c.id} className="glass rounded-xl">
-              <Link href={`/admin/job-cards/${c.id}`} className="block p-4 space-y-1">
+              <Link href={`/admin/job-cards/${c.id}`} prefetch={false} className="block p-4 space-y-1">
                 <span className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-mono text-sm font-semibold text-[var(--glass-ink)]">{listNumber(c) ?? 'No number yet'}</span>
                   <State card={c} />

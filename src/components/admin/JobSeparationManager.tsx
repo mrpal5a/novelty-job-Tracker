@@ -278,11 +278,15 @@ function RowActions({ row, children }: { row: JobSeparation; children: React.Rea
   );
 }
 
+// Per-row links never prefetch (prefetch={false}, here and in every list):
+// Next prefetches each link that scrolls into view, and for a dynamic page that
+// is a server render, so a 100-row list cost up to 100 job-card renders per view
+// (~19,000 a fortnight, Vercel 2026-12). A click still loads the page as usual.
 function JobCardLink({ row, withText }: { row: JobSeparation; withText?: boolean }) {
   const { Icon, mark, label } = cardMark(row);
   return (
     <Link
-      href={`/admin/job-separation/${row.id}/job-card`}
+      href={`/admin/job-separation/${row.id}/job-card`} prefetch={false}
       aria-label={`Job card for ${row.sr_no ?? row.party}${label ? `: ${label}` : ''}`}
       title={label ? `Job Card: ${label}` : 'Job Card'}
       style={mark ? { color: mark.color, borderColor: `${mark.color}66` } : undefined}
@@ -876,7 +880,7 @@ export default function JobSeparationManager({ canManage, canMakeCards, canManag
 
                         {dept && (row.linked_job_id ? (
                           <Link
-                            href={`/admin/jobs/${row.linked_job_id}`}
+                            href={`/admin/jobs/${row.linked_job_id}`} prefetch={false}
                             className="inline-flex items-center gap-1.5 min-h-11 px-3 rounded-lg text-xs font-medium bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 transition-colors whitespace-nowrap"
                             title="Open this Job"
                           >
@@ -1088,7 +1092,7 @@ export default function JobSeparationManager({ canManage, canMakeCards, canManag
 
                               {dept && (row.linked_job_id ? (
                                 <Link
-                                  href={`/admin/jobs/${row.linked_job_id}`}
+                                  href={`/admin/jobs/${row.linked_job_id}`} prefetch={false}
                                   className="inline-flex items-center justify-center min-h-11 px-2.5 rounded-lg text-[11px] font-medium bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 transition-colors whitespace-nowrap"
                                   title="Open this Job"
                                 >

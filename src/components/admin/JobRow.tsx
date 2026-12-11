@@ -81,7 +81,7 @@ function JobRow({
              on the same mint fill as Job Separation's Sr No. ──────────── */}
         <td className={cn(td, 'sticky left-0 z-[1] min-w-[120px] bg-[var(--glass-bg-strong)] p-0')}>
           <Link
-            href={`/admin/jobs/${job.id}`}
+            href={`/admin/jobs/${job.id}`} prefetch={false}
             aria-label={`Open job ${cardNo ?? job.po_number} in detail`}
             className={cn(
               'group/open flex h-full [@media(pointer:coarse)]:min-h-11 flex-col gap-0.5 px-3 py-2 focus:outline-none',

@@ -247,7 +247,7 @@ export default function FloorQueue({ dept, initialJobs }: { dept: DeptPermission
             {running.map((j) => (
               <li key={j.id}>
                 <Link
-                  href={`/admin/jobs/${j.id}`}
+                  href={`/admin/jobs/${j.id}`} prefetch={false}
                   className="flex min-h-14 items-center gap-3 rounded-xl border border-brand-border bg-white px-3.5 py-2.5 transition-colors hover:bg-brand-surface-alt"
                 >
                   <QueueRow job={j} sub={j.printing_units ? <> · {j.printing_units.name}</> : null} />

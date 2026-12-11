@@ -468,7 +468,7 @@ export default function PrepressTodoPanel() {
               return (
                 <Link
                   key={i}
-                  href={link.href}
+                  href={link.href} prefetch={false}
                   title={link.title}
                   className={cn(
                     'mx-0.5 inline-flex rounded-[7px] border px-1.5 font-mono text-[11px] font-semibold no-underline hover:border-brand-primary',

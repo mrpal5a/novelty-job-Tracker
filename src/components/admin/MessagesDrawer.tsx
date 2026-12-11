@@ -583,7 +583,7 @@ export default function MessagesDrawer({ userEmail, onClose, initialConversation
                     <p className="whitespace-pre-wrap break-words text-sm leading-normal"><MentionText text={m.body} tagClassName={mine ? 'font-semibold underline decoration-white/50 underline-offset-2' : undefined} /></p>
                     {m.job && (
                       <Link
-                        href={`/admin/jobs/${m.job.id}`}
+                        href={`/admin/jobs/${m.job.id}`} prefetch={false}
                         onClick={onClose}
                         className={cn(
                           'mt-1.5 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-mono',

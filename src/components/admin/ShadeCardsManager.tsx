@@ -412,7 +412,7 @@ export default function ShadeCardsManager({ canManage, canDelete, className }: P
                       name ("UPL") alone is far under the 44px tap target. */}
                   <td className="relative px-4 py-3">
                     <Link
-                      href={`/admin/shade-cards/${c.id}`}
+                      href={`/admin/shade-cards/${c.id}`} prefetch={false}
                       className="font-medium text-[var(--glass-ink)] hover:underline underline-offset-2 [@media(pointer:coarse)]:after:absolute [@media(pointer:coarse)]:after:inset-0 [@media(pointer:coarse)]:after:content-['']"
                     >
                       {c.party}
@@ -567,7 +567,7 @@ export default function ShadeCardsManager({ canManage, canDelete, className }: P
         ) : cards.map((c) => (
           <li key={c.id} className="glass rounded-xl p-4">
             <div className="flex items-start justify-between gap-3">
-              <Link href={`/admin/shade-cards/${c.id}`} className="min-w-0">
+              <Link href={`/admin/shade-cards/${c.id}`} prefetch={false} className="min-w-0">
                 <p className="font-medium text-[var(--glass-ink)] break-words underline underline-offset-2">{c.party}</p>
                 <p className="text-sm text-[var(--glass-muted)] break-words">{c.product_name}</p>
               </Link>

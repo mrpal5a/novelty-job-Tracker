@@ -662,7 +662,7 @@ function MaybeAnOrder({ lines }: { lines: JobCardSources['linkable'] }) {
       <ul className="mt-1 space-y-0.5">
         {lines.slice(0, 5).map((l) => (
           <li key={l.id}>
-            <Link href={`/admin/job-separation/${l.id}/job-card`} className="inline-flex min-h-8 items-center gap-1 underline underline-offset-2">
+            <Link href={`/admin/job-separation/${l.id}/job-card`} prefetch={false} className="inline-flex min-h-8 items-center gap-1 underline underline-offset-2">
               {[l.sr_no ?? 'No number', l.party, l.po_no && `PO ${l.po_no}`, l.material_name].filter(Boolean).join(' · ')}
             </Link>
             {l.cards > 0 && <span> · already has {l.cards === 1 ? 'a card' : `${l.cards} cards`}</span>}

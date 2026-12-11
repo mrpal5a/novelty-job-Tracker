@@ -752,7 +752,7 @@ export default function NotesFeed({ deptName, deptKey, userEmail, username, isAd
                             {note.job_id && (
                               <span className="flex flex-wrap items-center gap-x-1.5 text-xs text-brand-muted">
                                 <Link
-                                  href={`/admin/jobs/${note.job_id}`}
+                                  href={`/admin/jobs/${note.job_id}`} prefetch={false}
                                   onClick={() => setOpen(false)}
                                   className="font-mono font-semibold text-brand-ink underline decoration-brand-border underline-offset-2 hover:decoration-brand-primary"
                                 >

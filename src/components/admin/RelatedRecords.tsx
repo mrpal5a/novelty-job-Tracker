@@ -32,7 +32,7 @@ export default function RelatedRecords({ kind, id, onNavigate, wrapDie }: {
   const groups = data?.groups ?? [];
 
   const row = (r: RelatedItem) => (
-    <Link href={r.href} onClick={onNavigate} className="block min-h-11 px-3 py-2 hover:bg-black/[0.03] transition-colors">
+    <Link href={r.href} prefetch={false} onClick={onNavigate} className="block min-h-11 px-3 py-2 hover:bg-black/[0.03] transition-colors">
       <span className="block text-sm font-semibold text-[var(--glass-ink)] break-words">{r.title}</span>
       <span className="block text-xs text-[var(--glass-muted)] break-words">
         {r.detail}

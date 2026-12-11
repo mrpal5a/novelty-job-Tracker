@@ -69,7 +69,7 @@ function JobCard({
               card sits below it, so the whole block is the tap target —
               and at this size it comfortably clears 44px. */}
           <Link
-            href={`/admin/jobs/${job.id}`}
+            href={`/admin/jobs/${job.id}`} prefetch={false}
             aria-label={`Open job ${formatJobCardNumber(job.job_card_number) ?? job.po_number} in detail`}
             className={cn(
               'min-w-0 block -mx-2 -my-1 px-2 py-1 rounded-lg transition-colors',

@@ -209,7 +209,7 @@ const dieHref = (d: Die) => dieItem(d).href;
 function DieRow({ d }: { d: MatchedDie }) {
   return (
     <Link
-      href={d.href}
+      href={d.href} prefetch={false}
       className="flex items-start gap-3 min-h-11 px-3 py-2 hover:bg-black/[0.03] transition-colors"
     >
       <span className="shrink-0 w-[60px] pt-0.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--glass-muted)]">
