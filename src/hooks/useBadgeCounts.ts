@@ -1,38 +1,25 @@
 'use client';
 // src/hooks/useBadgeCounts.ts
 // Header badge counts (pending BOM requests, parties waiting on a dispatch
-// email) kept current by Supabase Realtime instead of a tight poll.
+// email), refetched only when their table changes.
 //
 // The count itself is always computed server-side by the existing
-// ?count=pending branch of each API route. Realtime is only a nudge: any
-// INSERT/UPDATE/DELETE on the backing table invalidates the query (debounced,
-// so a bulk "order these five requests" is one refetch, not five). RLS scopes
-// what the socket delivers — bom_material_requests is readable only with
-// bom_use, pending_dispatch_notifications only with dispatch_notifications,
-// the same gates the API routes check — so a session only ever subscribes
-// to rows it could already fetch.
-//
-// Self-healing, in case the socket drops or the table is not yet in the
-// supabase_realtime publication (see migration 068_realtime_badges.sql):
-//   - a slow fallback poll (react-query pauses it while the tab is hidden);
-//   - a refetch when the tab becomes visible again, if the count is stale;
-//   - a refetch whenever the channel (re)subscribes, to catch anything that
-//     happened while it was disconnected.
+// ?count=pending branch of each API route. The change signal is Realtime on
+// data_versions (migration 119): its row for the table moves on every write,
+// and lib/live.ts turns that into one debounced refetch (held while the tab
+// is hidden, caught up on reconnect, a 2-minute fallback only while the
+// socket is down). No poll while Realtime works: the old 2-minute poll made
+// ~2,400 calls each in 11 days, for a table that changed twice since October.
+// A badge also refreshes for this user's own saves: a dispatch adds to the
+// very count the dispatcher's badge shows.
 //
 // Several components can read the same count (AdminHeader and BomTabs both
 // show the BOM number). They share one react-query key, so one fetch serves
-// both, and a ref-counted registry keeps it to one Realtime channel per
-// table however many of them are mounted.
+// both, and lib/live.ts keeps it to one Realtime channel per tab.
 
 import { useEffect } from 'react';
-import { useQuery, useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query';
-import type { RealtimeChannel } from '@supabase/supabase-js';
-import { createClient } from '@/lib/supabase/client';
-
-/** Fallback only — Realtime is the primary signal. */
-const FALLBACK_POLL_MS = 2 * 60_000;
-/** Collapse a burst of row changes into a single count refetch. */
-const DEBOUNCE_MS = 500;
+import { useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
+import { onTableChange } from '@/lib/live';
 
 type BadgeSource = {
   queryKey: QueryKey;
@@ -52,71 +39,6 @@ const DISPATCH_PENDING: BadgeSource = {
   table:    'pending_dispatch_notifications',
 };
 
-// ---- one channel per table, shared by every mounted reader ----------------
-
-type LiveEntry = {
-  refs:     number;
-  supabase: ReturnType<typeof createClient>;
-  channel: RealtimeChannel;
-  timer:   ReturnType<typeof setTimeout> | null;
-};
-
-const live = new Map<string, LiveEntry>();
-
-function retain(source: BadgeSource, queryClient: QueryClient): () => void {
-  const existing = live.get(source.table);
-  if (existing) {
-    existing.refs += 1;
-    return () => release(source.table);
-  }
-
-  const supabase = createClient();
-  const entry: LiveEntry = { refs: 1, supabase, channel: null as unknown as RealtimeChannel, timer: null };
-
-  const refetch = () => {
-    if (entry.timer) clearTimeout(entry.timer);
-    entry.timer = setTimeout(() => {
-      entry.timer = null;
-      queryClient.invalidateQueries({ queryKey: source.queryKey, exact: true });
-    }, DEBOUNCE_MS);
-  };
-
-  // Unique per subscription so a fast unmount/remount (React strict mode,
-  // a route change) never collides with a channel still being torn down.
-  const name = `badge:${source.table}:${Math.random().toString(36).slice(2, 10)}`;
-
-  let subscribedOnce = false;
-  entry.channel = supabase
-    .channel(name)
-    .on('postgres_changes', { event: '*', schema: 'public', table: source.table }, refetch)
-    .subscribe((status) => {
-      if (status === 'SUBSCRIBED') {
-        // The first subscribe coincides with the initial fetch; a later one
-        // is a reconnect, and anything missed while offline needs a recount.
-        if (subscribedOnce) refetch();
-        subscribedOnce = true;
-      }
-      // CHANNEL_ERROR / TIMED_OUT / CLOSED: nothing to do — supabase-js
-      // retries on its own, and the 2-minute fallback poll covers the gap
-      // (including the rare binding-mismatch error it never rejoins from).
-    });
-
-  live.set(source.table, entry);
-  return () => release(source.table);
-}
-
-function release(table: string) {
-  const entry = live.get(table);
-  if (!entry) return;
-  entry.refs -= 1;
-  if (entry.refs > 0) return;
-  if (entry.timer) clearTimeout(entry.timer);
-  live.delete(table);
-  void entry.supabase.removeChannel(entry.channel);
-}
-
-// ---- hooks ----------------------------------------------------------------
-
 function useLiveCount(source: BadgeSource, enabled: boolean): number {
   const queryClient = useQueryClient();
 
@@ -129,17 +51,13 @@ function useLiveCount(source: BadgeSource, enabled: boolean): number {
       return (body.pending ?? 0) as number;
     },
     enabled,
-    // Paused while the tab is hidden (refetchIntervalInBackground is off).
-    refetchInterval: FALLBACK_POLL_MS,
-    // The app turns this off globally; a badge wants it back, so returning
-    // to a tab after a dropped socket shows the right number. Still gated
-    // on staleTime, so flicking between tabs doesn't refetch every time.
-    refetchOnWindowFocus: true,
   });
 
   useEffect(() => {
     if (!enabled) return;
-    return retain(source, queryClient);
+    return onTableChange('data_versions',
+      () => queryClient.invalidateQueries({ queryKey: source.queryKey, exact: true }),
+      { accept: (p) => (p.new as { name?: string } | undefined)?.name === source.table });
   }, [enabled, source, queryClient]);
 
   return data;

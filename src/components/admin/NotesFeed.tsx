@@ -29,8 +29,8 @@
 // timestamp is migrated into real read receipts on first load (see the
 // backfill in `poll`) and then discarded.
 //
-// Realtime delivers new notes as they're written; the slow poll is only the
-// safety net for a dropped socket.
+// Realtime delivers new notes as they're written; there is no poll (see the
+// effect after flushReads).
 // ============================================================
 
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -39,7 +39,7 @@ import { X, Send, Reply, Trash2, Pencil, Search, Eye } from 'lucide-react';
 import { format } from 'date-fns';
 import toast from 'react-hot-toast';
 import { cn } from '@/lib/utils';
-import { createClient } from '@/lib/supabase/client';
+import { onTableChange, savedHereRecently } from '@/lib/live';
 import { requestOpen, subscribeActiveWidget } from '@/lib/floatingWidgetCoordinator';
 import { NOTES_OPEN_EVENT, NOTES_UNREAD_EVENT } from '@/lib/constants/events';
 import { filterNotes, groupByDay, mentions, canEditNote, isNewerThan, receiptsOf, type NotesTab } from '@/lib/notesView';
@@ -51,7 +51,8 @@ import { DesktopNotificationsToggle } from '@/components/ui/DesktopNotifications
 import type { NoteFeedItem } from '@/lib/types';
 import { Exiting } from '@/components/ui/Exiting';
 
-const POLL_MS  = 60_000;
+/** A tab hidden this long refetches on return (read marks from other devices). */
+const STALE_AFTER_HIDDEN_MS = 5 * 60_000;
 /** Seen notes are saved as read together, this long after the first. */
 const READ_BATCH_MS = 500;
 /** POST /api/notes/read takes at most this many ids per call. */
@@ -142,7 +143,7 @@ export default function NotesFeed({ deptName, deptKey, userEmail, username, isAd
   // Authors are stored by email; the directory turns that into a username.
   const { nameOf, people } = useTeamDirectory();
 
-  // Refs, not state: the poll loop reads these without re-subscribing.
+  // Refs, not state: poll() reads these without re-subscribing.
   const openRef = useRef(false);
   const nameOfRef = useRef(nameOf);
   const myNamesRef = useRef<string[]>([deptName, deptKey, username]);
@@ -275,43 +276,58 @@ export default function NotesFeed({ deptName, deptKey, userEmail, username, isAd
     return () => { document.removeEventListener('visibilitychange', onVisible); window.clearTimeout(readTimerRef.current); };
   }, [flushReads]);
 
-  // Poll while the tab is visible; catch up immediately on refocus. A tab
-  // opened in the background (middle-click, restored session) loads once and
-  // waits — the timer only starts when someone actually looks at it.
+  // No poll (the old 60 s one was the app's largest Vercel cost: 20,008 calls
+  // in 11 days). Load once, then Realtime on stage_comments says when to
+  // refetch (lib/live.ts: debounced, held while the tab is hidden, caught up
+  // on reconnect, a 2-minute fallback only while the socket is down). This
+  // tab's own post/edit/delete already refetched, so its echo is skipped.
+  //
+  // A hidden tab still alerts at once: the pop-up is built from the change
+  // itself (author, text; job and reply looked up in the notes on hand), and
+  // the feed is fetched once when the tab is looked at again.
+  //
+  // Read marks made on another device aren't in Realtime: a tab that was
+  // hidden for STALE_AFTER_HIDDEN_MS refetches when it's looked at again.
+  const notesRef = useRef(notes);
+  useEffect(() => { notesRef.current = notes; });
   useEffect(() => {
     poll();
-    const visible = () => document.visibilityState === 'visible';
-    let timer = visible() ? window.setInterval(poll, POLL_MS) : undefined;
+    const off = onTableChange('stage_comments', poll, {
+      accept: (p) => !(
+        (p.new as { created_by_email?: string } | undefined)?.created_by_email === userEmail && savedHereRecently()
+      ),
+      onEvent: (p) => {
+        if (p.eventType !== 'INSERT' || document.visibilityState === 'visible') return;
+        const n = p.new as { id: string; job_id: string | null; comment: string; created_by: string; created_by_email: string | null; created_at: string; reply_to_id: string | null };
+        if (n.created_by_email === userEmail || seenUpToRef.current === null) return;
+        if (!isNewerThan(n.created_at, seenUpToRef.current)) return;
+        seenUpToRef.current = Date.parse(n.created_at); // the catch-up fetch won't alert again
+        const onHand = notesRef.current;
+        const jobNote = n.job_id ? onHand.find((x) => x.job_id === n.job_id) : undefined;
+        const job = jobNote ? jobNote.job_name || jobNote.po_number : null;
+        const who = nameOfRef.current(n.created_by_email) || n.created_by;
+        const repliedToMe = !!n.reply_to_id && onHand.find((x) => x.id === n.reply_to_id)?.created_by_email === userEmail;
+        const forMe = mentions(n.comment, myNamesRef.current);
+        const head = repliedToMe ? `${who} replied to you` : forMe ? `${who} mentioned you` : who;
+        notify({
+          id:     n.id,
+          title:  job ? `${head} — ${job}` : head,
+          body:   n.comment,
+          open:   { kind: 'notes' },
+          onOpen: () => window.dispatchEvent(new Event(NOTES_OPEN_EVENT)),
+        });
+      },
+    });
 
+    let hiddenAt = document.visibilityState === 'visible' ? 0 : Date.now();
     const onVisibility = () => {
-      window.clearInterval(timer);
-      timer = undefined;
-      if (visible()) {
-        poll();
-        timer = window.setInterval(poll, POLL_MS);
-      }
+      if (document.visibilityState !== 'visible') { hiddenAt = Date.now(); return; }
+      if (hiddenAt && Date.now() - hiddenAt >= STALE_AFTER_HIDDEN_MS) poll();
+      hiddenAt = 0;
     };
-
     document.addEventListener('visibilitychange', onVisibility);
-    return () => {
-      window.clearInterval(timer);
-      document.removeEventListener('visibilitychange', onVisibility);
-    };
-  }, [poll]);
-
-  // Realtime nudge: a new (or admin-deleted) stage comment anywhere re-runs the same poll, so
-  // unread counts and the read-state join stay computed server-side.
-  useEffect(() => {
-    const supabase = createClient();
-    const channel = supabase
-      .channel('stage_comments_changes')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'stage_comments' }, () => {
-        poll();
-      })
-      .subscribe();
-
-    return () => { supabase.removeChannel(channel); };
-  }, [poll]);
+    return () => { off(); document.removeEventListener('visibilitychange', onVisibility); };
+  }, [poll, userEmail]);
 
   // Close on Escape — the drawer is a transient overlay, not a route.
   useEffect(() => {

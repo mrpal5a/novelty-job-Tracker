@@ -20,7 +20,7 @@ import dynamic from 'next/dynamic';
 import { useEffect, useRef, useState } from 'react';
 import { MessageCircle } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { createClient } from '@/lib/supabase/client';
+import { onTableChange, savedHereRecently } from '@/lib/live';
 import { cn } from '@/lib/utils';
 import { requestOpen, subscribeActiveWidget } from '@/lib/floatingWidgetCoordinator';
 import { notify } from '@/lib/notify';
@@ -33,11 +33,6 @@ import { useTeamDirectory } from '@/hooks/useReferenceData';
 const loadDrawer = () => import('./MessagesDrawer');
 const MessagesDrawer = dynamic(loadDrawer, { ssr: false });
 const preloadDrawer = () => { void loadDrawer(); };
-
-// messages + conversation_participants are in the realtime publication, so
-// the channel below is the primary signal; this poll only covers a dropped
-// socket.
-const POLL_MS = 120_000;
 
 type Props = {
   userEmail:    string;
@@ -64,25 +59,24 @@ export default function MessagesWidget({ userEmail }: Props) {
       const data = await res.json();
       return data.count ?? 0;
     },
-    refetchInterval: POLL_MS,
   });
 
-  // Realtime nudge: any insert on messages (a reply, or a brand new thread's
-  // first message) or conversation_participants (being tagged into a new
-  // thread) invalidates every ['messages', ...] query. RLS already scopes
-  // what this session receives to conversations it's actually in, so a
-  // delivered event always means "something changed for me" — see
-  // migration 059's Realtime note.
+  // Realtime nudge (lib/live.ts: debounced, held while the tab is hidden,
+  // caught up on reconnect; no poll while the socket works — the old 2-minute
+  // one made 7,219 calls in 11 days). Any insert on messages (a reply, or a
+  // new thread's first message) or conversation_participants (being tagged
+  // into a thread) refetches every ['messages', ...] query. RLS scopes what
+  // this session receives to conversations it's actually in (migration 059).
   useEffect(() => {
-    const supabase = createClient();
-    const channel = supabase
-      .channel('messages_changes')
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, (payload) => {
-        queryClient.invalidateQueries({ queryKey: ['messages'] });
-
-        // Chime + pop-up for someone else's message — not while the drawer
-        // is open in front of you, where the message is already on screen.
-        const m = payload.new as { id: string; conversation_id: string; sender_email: string; body: string };
+    const all = () => queryClient.invalidateQueries({ queryKey: ['messages'] });
+    const offMessages = onTableChange('messages', all, {
+      // This tab's own send already refreshed the drawer.
+      accept: (p) => p.eventType === 'INSERT'
+        && !((p.new as { sender_email?: string }).sender_email === userEmail && savedHereRecently()),
+      // Chime + pop-up for someone else's message, even in a hidden tab — not
+      // while the drawer is open in front of you, where it's already on screen.
+      onEvent: (p) => {
+        const m = p.new as { id: string; conversation_id: string; sender_email: string; body: string };
         if (m.sender_email === userEmail) return;
         if (openRef.current && document.visibilityState === 'visible') return;
         notify({
@@ -92,18 +86,15 @@ export default function MessagesWidget({ userEmail }: Props) {
           open:   { kind: 'messages', conversationId: m.conversation_id },
           onOpen: () => { requestOpen('messages'); setOpenOn(m.conversation_id); setOpen(true); },
         });
-      })
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'conversation_participants' }, () => {
-        queryClient.invalidateQueries({ queryKey: ['messages'] });
-      })
-      // Someone opened a thread (last_read_at moved): refresh open threads so
-      // the sender's ✓ Sent turns ✓✓ Seen without a reload.
-      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'conversation_participants' }, () => {
-        queryClient.invalidateQueries({ queryKey: ['messages', 'conversation'] });
-      })
-      .subscribe();
-
-    return () => { supabase.removeChannel(channel); };
+      },
+    });
+    const offJoined = onTableChange('conversation_participants', all, { accept: (p) => p.eventType === 'INSERT' });
+    // Someone opened a thread (last_read_at moved): refresh open threads so
+    // the sender's ✓ Sent turns ✓✓ Seen without a reload.
+    const offSeen = onTableChange('conversation_participants',
+      () => queryClient.invalidateQueries({ queryKey: ['messages', 'conversation'] }),
+      { accept: (p) => p.eventType === 'UPDATE' });
+    return () => { offMessages(); offJoined(); offSeen(); };
   }, [queryClient, userEmail]);
 
   // A tapped push notification (src/lib/pushClient.ts) opens on its thread.

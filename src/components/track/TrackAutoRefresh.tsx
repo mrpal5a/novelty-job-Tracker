@@ -12,7 +12,8 @@ export default function TrackAutoRefresh({ intervalMs = 30000 }: Props) {
 
   useEffect(() => {
     const refresh = () => router.refresh();
-    const timer = window.setInterval(refresh, intervalMs);
+    // A tab in the background doesn't ask; it catches up when it's looked at.
+    const timer = window.setInterval(() => { if (document.visibilityState === 'visible') refresh(); }, intervalMs);
 
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible') {
