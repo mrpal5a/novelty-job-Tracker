@@ -10,7 +10,7 @@
 // DeptPermissions object instead of a bare department string.
 // ============================================================
 
-import { createAdminClient } from '@/lib/supabase/admin';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Stage } from './stages';
 import type { RunStage } from './runStages';
 import type { PrintingMethod } from '../types';
@@ -31,34 +31,78 @@ export type DeptPermissions = {
 };
 
 // ── Cache ─────────────────────────────────────────────────────
-// Small dataset (a handful of departments, a few dozen permission rows
-// total) — loaded via the service-role client (bypasses RLS, so this
-// doesn't depend on any particular caller's session) and cached
-// process-wide for CACHE_TTL_MS. The admin UI (Phase 4) calls
-// invalidateDeptCache() after every write so changes take effect
-// immediately instead of waiting out the TTL.
+// Small dataset (a handful of departments, a few dozen permission rows),
+// readable by every signed-in user (RLS: SELECT true). Two layers:
+// - CACHE_TTL_MS in this server instance's memory (as before);
+// - the shared Data Cache for LOOKUP_TTL_S, keyed by the user's id and read
+//   with their own token (lib/supabase/cached.ts) — no service key.
+// invalidateDeptCache() runs after every department/permission save: it
+// clears this instance and the shared cache (tag), so other instances pick
+// the change up within CACHE_TTL_MS.
 const CACHE_TTL_MS = 60_000;
 let cache: { byKey: Map<string, DeptPermissions>; expiresAt: number } | null = null;
 
-export function invalidateDeptCache(): void {
+export async function invalidateDeptCache(): Promise<void> {
   cache = null;
+  const [{ revalidateTag }, { DEPT_TAG }] = await Promise.all([import('next/cache'), import('@/lib/supabase/cached')]);
+  revalidateTag(DEPT_TAG);
 }
 
-async function loadDeptCache(): Promise<Map<string, DeptPermissions>> {
+type DeptRows = {
+  depts:     Record<string, any>[];
+  features:  { department_id: string; feature_key: string }[];
+  stages:    { department_id: string; stage: string }[];
+  runStages: { department_id: string; run_stage: string }[];
+};
+
+/**
+ * The four tables, read as the signed-in user. `supabase` is the request's
+ * client (middleware passes its own; elsewhere it's made from the cookies).
+ * Server-only modules are imported here, not at the top: this file also
+ * reaches client bundles for the canDeptXxx helpers.
+ */
+async function readDeptRows(supabase?: SupabaseClient): Promise<DeptRows> {
+  const [{ createServerSupabaseClient }, cached, { getClaimsUser }] = await Promise.all([
+    import('@/lib/supabase/server'), import('@/lib/supabase/cached'), import('@/lib/supabase/claims'),
+  ]);
+  const client = supabase ?? await createServerSupabaseClient();
+  // Verified user (signature + live session, both cached), and their token.
+  const [user, { data: { session } }] = await Promise.all([getClaimsUser(client), client.auth.getSession()]);
+  const userId = user?.id;
+  if (!userId || !session?.access_token) throw new Error('Department permissions need a signed-in user');
+
+  const asUser = cached.userClient(session.access_token);
+  return cached.cachedLookup(['dept-permissions', userId], [cached.DEPT_TAG, cached.userTag(userId)], async () => {
+    const [depts, features, stages, runStages] = await Promise.all([
+      asUser.from('departments').select('*'),
+      asUser.from('department_feature_permissions').select('department_id, feature_key'),
+      asUser.from('department_stage_permissions').select('department_id, stage'),
+      asUser.from('department_run_stage_permissions').select('department_id, run_stage'),
+    ]);
+    const failed = depts.error ?? features.error ?? stages.error ?? runStages.error;
+    if (failed) throw failed; // never cache a failed read
+    return { depts: depts.data ?? [], features: features.data ?? [], stages: stages.data ?? [], runStages: runStages.data ?? [] };
+  });
+}
+
+async function loadDeptCache(supabase?: SupabaseClient): Promise<Map<string, DeptPermissions>> {
   if (cache && cache.expiresAt > Date.now()) return cache.byKey;
 
-  const admin = createAdminClient();
-  const [depts, features, stages, runStages] = await Promise.all([
-    admin.from('departments').select('*'),
-    admin.from('department_feature_permissions').select('department_id, feature_key'),
-    admin.from('department_stage_permissions').select('department_id, stage'),
-    admin.from('department_run_stage_permissions').select('department_id, run_stage'),
-  ]);
+  let rows: DeptRows;
+  try {
+    rows = await readDeptRows(supabase);
+  } catch (error) {
+    // Unknown department → no permissions (null), as before; not cached, so
+    // the next request reads again.
+    console.error('[departments] permissions read failed:', error);
+    return new Map();
+  }
+  const { depts, features, stages, runStages } = rows;
 
   const byId = new Map<string, DeptPermissions>();
   const byKey = new Map<string, DeptPermissions>();
 
-  for (const d of depts.data ?? []) {
+  for (const d of depts) {
     const perms: DeptPermissions = {
       key: d.key,
       displayName: d.display_name,
@@ -74,9 +118,9 @@ async function loadDeptCache(): Promise<Map<string, DeptPermissions>> {
     byId.set(d.id, perms);
     byKey.set(d.key, perms);
   }
-  for (const f of features.data ?? []) byId.get(f.department_id)?.features.push(f.feature_key);
-  for (const s of stages.data ?? []) byId.get(s.department_id)?.stages.push(s.stage as Stage);
-  for (const r of runStages.data ?? []) byId.get(r.department_id)?.runStages.push(r.run_stage as RunStage);
+  for (const f of features) byId.get(f.department_id)?.features.push(f.feature_key);
+  for (const s of stages) byId.get(s.department_id)?.stages.push(s.stage as Stage);
+  for (const r of runStages) byId.get(r.department_id)?.runStages.push(r.run_stage as RunStage);
 
   cache = { byKey, expiresAt: Date.now() + CACHE_TTL_MS };
   return byKey;
@@ -91,9 +135,9 @@ async function loadDeptCache(): Promise<Map<string, DeptPermissions>> {
  * a hardcoded array. Every server-side call site that used to do
  * `parseDepartment(...)` now does `await getDeptPermissions(...)`.
  */
-export async function getDeptPermissions(rawDept: unknown): Promise<DeptPermissions | null> {
+export async function getDeptPermissions(rawDept: unknown, supabase?: SupabaseClient): Promise<DeptPermissions | null> {
   if (typeof rawDept !== 'string' || !rawDept) return null;
-  const byKey = await loadDeptCache();
+  const byKey = await loadDeptCache(supabase);
   return byKey.get(rawDept) ?? null;
 }
 

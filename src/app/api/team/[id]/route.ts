@@ -14,7 +14,9 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
-import { getClaimsUser } from '@/lib/supabase/claims';
+import { getClaimsUser, forgetLiveSessions } from '@/lib/supabase/claims';
+import { revalidateTag } from 'next/cache';
+import { userTag } from '@/lib/supabase/cached';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getDeptPermissions, canDeptManageTeam } from '@/lib/constants/departments';
 import { usernameOf } from '@/lib/username';
@@ -68,8 +70,16 @@ export async function DELETE(request: NextRequest, { params }: Params) {
 
   const { error } = await admin.auth.admin.deleteUser(id);
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  forgetSessions(id);
 
   return NextResponse.json({ ok: true });
+}
+
+// Their sessions just ended: drop the cached "still signed in" answers now
+// (shared cache, and this instance's memory) instead of after the TTL.
+function forgetSessions(userId: string) {
+  revalidateTag(userTag(userId));
+  forgetLiveSessions();
 }
 
 // A lookup can fail because the login really isn't there (404) or because
@@ -167,6 +177,7 @@ export async function PATCH(request: NextRequest, { params }: Params) {
         { status: 502 },
       );
     }
+    forgetSessions(id);
   }
 
   return NextResponse.json({ member: { id, username: usernameOf(appMetaOf(data.user), data.user.email) } });

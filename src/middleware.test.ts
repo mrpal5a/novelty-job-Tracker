@@ -8,8 +8,11 @@ import { NextRequest } from 'next/server';
 import { middleware } from './middleware';
 import { ACTOR_HEADER } from '@/lib/identity';
 
-// The session client is only handed to getClaimsUser, which the harness answers.
-vi.mock('@supabase/ssr', () => ({ createServerClient: () => ({}) }));
+// The session client is handed to getClaimsUser (the harness answers) and
+// to the department read, which takes the user's token from it.
+vi.mock('@supabase/ssr', () => ({
+  createServerClient: () => ({ auth: { getSession: async () => ({ data: { session: { access_token: 'test-token' } } }) } }),
+}));
 
 const SECRET = 'test-cron-secret';
 

@@ -21,6 +21,7 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { cachedLookup, userClient, userTag } from '@/lib/supabase/cached';
 
 // The project's public JWT signing key, so getClaims() never downloads
 // /auth/v1/.well-known/jwks.json (6,236 downloads in 11 days, one per cold
@@ -51,24 +52,47 @@ export interface ClaimsUser {
 
 // A valid signature only proves the token was issued — not that the login
 // still exists. Removing a team member or resetting their password deletes
-// their sessions (migration 095), so each token's session is looked up too.
-// ponytail: a live answer is remembered 60 s per server instance, so a
-// revoked login can linger that long; shorten LIVE_TTL_MS if that's too much.
+// their sessions (migration 095), so each token's session is looked up too:
+// my_session_is_live() (migration 119), asked with the user's own token, so
+// it can only answer about the caller's own session.
+//
+// How long a revoked session can still pass (ponytail: the price of not
+// asking the database on every request):
+// - removed in the app (team removal, password reset): at most LIVE_TTL_MS
+//   (60 s) on a server instance that checked it in the last minute; the
+//   shared Data Cache entry is cleared at once (revalidateTag(userTag)).
+// - ended anywhere else (Supabase dashboard, SQL): up to LOOKUP_TTL_S
+//   (5 min) plus one request, when the cached answer is next refreshed.
+// Shorten either TTL if that's too long.
 const LIVE_TTL_MS = 60_000;
 const liveUntil = new Map<string, number>();
 
-async function sessionIsLive(sessionId: string): Promise<boolean> {
+/** Drop this instance's remembered answers (after revoking someone's sessions). */
+export function forgetLiveSessions(): void {
+  liveUntil.clear();
+}
+
+async function sessionIsLive(supabase: SupabaseClient, userId: string, sessionId: string): Promise<boolean> {
   const now = Date.now();
   if ((liveUntil.get(sessionId) ?? 0) > now) return true;
 
-  const { data, error } = await createAdminClient().rpc('session_is_live', { p_session_id: sessionId });
-  if (error) {
+  let live: boolean;
+  try {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session?.access_token) throw new Error('no access token');
+    const asUser = userClient(session.access_token);
+    live = await cachedLookup(['session-live', userId, sessionId], [userTag(userId)], async () => {
+      const { data, error } = await asUser.rpc('my_session_is_live');
+      if (error) throw error;
+      return data === true;
+    });
+  } catch (error) {
     // The signature already checked out; a database hiccup must not sign
     // everyone out. Not cached, so the next request asks again.
     console.error('[claims] session check failed:', error);
     return true;
   }
-  if (data !== true) {
+  if (!live) {
     liveUntil.delete(sessionId);
     return false;
   }
@@ -85,7 +109,7 @@ export async function getClaimsUser(
 
   const { claims } = data;
   const sessionId = typeof claims.session_id === 'string' ? claims.session_id : undefined;
-  if (sessionId && !(await sessionIsLive(sessionId))) return null;
+  if (sessionId && !(await sessionIsLive(supabase, claims.sub, sessionId))) return null;
 
   let appMeta = (claims.app_metadata as Record<string, unknown> | undefined) ?? {};
 

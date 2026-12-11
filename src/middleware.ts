@@ -122,7 +122,7 @@ export async function middleware(request: NextRequest) {
       }
     );
     const user = await getClaimsUser(supabase);
-    const perms = await getDeptPermissions(deptKeyOf(user));
+    const perms = await getDeptPermissions(deptKeyOf(user), supabase);
     if (perms?.isReadOnly) {
       return NextResponse.json(
         { error: 'Viewers have read-only access' },

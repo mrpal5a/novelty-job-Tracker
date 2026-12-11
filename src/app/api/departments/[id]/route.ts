@@ -85,7 +85,7 @@ export async function PATCH(request: NextRequest, { params }: Params) {
     );
   }
 
-  invalidateDeptCache();
+  await invalidateDeptCache();
 
   const { data, error } = await admin.from('departments').select('*').eq('id', id).single();
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
@@ -114,7 +114,7 @@ export async function DELETE(_request: NextRequest, { params }: Params) {
   const { error } = await admin.from('departments').delete().eq('id', id);
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
-  invalidateDeptCache();
+  await invalidateDeptCache();
 
   return NextResponse.json({ ok: true });
 }

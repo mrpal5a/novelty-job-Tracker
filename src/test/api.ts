@@ -65,6 +65,11 @@ export const db = {
     state.calls.push(call);
     return builder(call);
   },
+  auth: {
+    // The signed-in user's token, for reads made as them (lib/supabase/cached.ts).
+    getSession: async () => ({ data: { session: state.user ? { access_token: 'test-token', user: state.user } : null }, error: null }),
+    admin: { getUserById: async (id: string) => ({ data: { user: { id, created_at: '2026-01-01T00:00:00Z' } }, error: null }) },
+  },
   rpc(fn: string, args?: unknown) {
     const call: Call = { table: `rpc:${fn}`, op: 'rpc', payload: args, filters: [] };
     state.calls.push(call);
@@ -149,9 +154,17 @@ beforeEach(() => {
   state.calls = [];
   state.user = null;
   state.reply = () => undefined;
-  invalidateDeptCache();
+  void invalidateDeptCache();
 });
 
 vi.mock('@/lib/supabase/server', () => ({ createServerSupabaseClient: async () => db }));
 vi.mock('@/lib/supabase/admin',  () => ({ createAdminClient: () => db }));
 vi.mock('@/lib/supabase/claims', () => ({ getClaimsUser: async () => state.user }));
+// Reads made as the user go to the same fake database; the Data Cache is
+// bypassed (every read runs) and cache tags are no-ops outside Next.
+vi.mock('@/lib/supabase/cached', () => ({
+  cachedLookup: (_k: string[], _t: string[], read: () => Promise<unknown>) => read(),
+  userClient: () => db, publicClient: () => db,
+  userTag: (id: string) => `user:${id}`, DEPT_TAG: 'dept-permissions', BRANDING_TAG: 'branding', LOOKUP_TTL_S: 300,
+}));
+vi.mock('next/cache', () => ({ revalidateTag: () => {}, unstable_cache: (fn: () => unknown) => fn }));

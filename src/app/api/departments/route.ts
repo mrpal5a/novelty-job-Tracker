@@ -118,7 +118,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  invalidateDeptCache();
+  await invalidateDeptCache();
 
   return NextResponse.json({ department: dept }, { status: 201 });
 }
