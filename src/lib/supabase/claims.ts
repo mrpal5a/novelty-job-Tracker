@@ -22,6 +22,24 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createAdminClient } from '@/lib/supabase/admin';
 
+// The project's public JWT signing key, so getClaims() never downloads
+// /auth/v1/.well-known/jwks.json (6,236 downloads in 11 days, one per cold
+// server instance). Public by design: it can only verify, never sign. A token
+// whose kid isn't listed here is still checked the normal way (JWKS download).
+// ROTATING OR REVOKING THE KEY in Supabase (Settings > JWT Keys) means
+// updating this list the same day: copy the "keys" array from
+// https://wksvwzanacbqictxdrpw.supabase.co/auth/v1/.well-known/jwks.json.
+// Until then nothing breaks, but every cold instance downloads the JWKS
+// again, and a revoked key listed here would still be trusted.
+export const PROJECT_SIGNING_KEYS = [
+  {
+    alg: 'ES256', crv: 'P-256', ext: true, key_ops: ['verify'], kty: 'EC', use: 'sig',
+    kid: 'ddf7e2c5-6819-4f37-b229-f4f76cea6099',
+    x: 'QRMdoL0KYNiMgC2HeaYPFtfUChT4IiPJSDVKR5hT7ac',
+    y: 'roeV6PQTWp2kpIkBgZsJUZC8yOkiQDjo9cJ6S2NDloU',
+  },
+];
+
 export interface ClaimsUser {
   id: string;
   email: string;
@@ -62,7 +80,7 @@ async function sessionIsLive(sessionId: string): Promise<boolean> {
 export async function getClaimsUser(
   supabase: SupabaseClient
 ): Promise<ClaimsUser | null> {
-  const { data, error } = await supabase.auth.getClaims();
+  const { data, error } = await supabase.auth.getClaims(undefined, { keys: PROJECT_SIGNING_KEYS });
   if (error || !data?.claims) return null;
 
   const { claims } = data;
