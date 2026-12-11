@@ -25,7 +25,8 @@
 // endpoint exposes nothing that job detail did not already expose —
 // it only changes the shape of the query.
 //
-// Called by: src/components/admin/NotesFeed.tsx (poll loop).
+// Called by: src/components/admin/NotesFeed.tsx (on load, and when Realtime
+// says stage_comments changed).
 // ============================================================
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -109,31 +110,22 @@ export async function GET(request: NextRequest) {
 
   const rows = (data ?? []) as unknown as JoinedRow[];
 
-  // Which of these notes has the caller already marked read?
+  // Read state and read receipts in one read, with the caller's own token:
+  // note_reads is readable team-wide (migration 119) because receipts are
+  // shown to the whole team. It used to be two reads per call (own rows by
+  // RLS, then everyone's with the service key): 37,766 in 11 days.
   const noteIds = rows.map((r) => r.id);
-  const { data: readRows, error: readError } = noteIds.length
-    ? await supabase
-        .from('note_reads')
-        .select('note_id')
-        .eq('user_email', user.email ?? '')
-        .in('note_id', noteIds)
-    : { data: [], error: null };
-
-  if (readError) return NextResponse.json({ error: readError.message }, { status: 500 });
-
-  const readIds = new Set((readRows ?? []).map((r: { note_id: string }) => r.note_id));
-
-  // Read receipts: who else has marked each note read. note_reads' RLS shows
-  // each user only their own rows, so everyone's comes through the admin
-  // client — notes are team-wide, and so is who has read them.
+  const readIds = new Set<string>();
   const seenBy = new Map<string, { email: string; read_at: string }[]>();
   if (noteIds.length) {
-    const admin = createAdminClient();
     try {
-      const all = await allPages<{ note_id: string; user_email: string; read_at: string }>((from, to) => admin
+      const all = await allPages<{ note_id: string; user_email: string; read_at: string }>((from, to) => supabase
         .from('note_reads').select('note_id, user_email, read_at').in('note_id', noteIds)
         .order('note_id').order('user_email').range(from, to));
-      for (const r of all) seenBy.set(r.note_id, [...(seenBy.get(r.note_id) ?? []), { email: r.user_email, read_at: r.read_at }]);
+      for (const r of all) {
+        if (r.user_email === user.email) readIds.add(r.note_id);
+        seenBy.set(r.note_id, [...(seenBy.get(r.note_id) ?? []), { email: r.user_email, read_at: r.read_at }]);
+      }
     } catch (err) {
       return NextResponse.json({ error: (err as Error).message }, { status: 500 });
     }
