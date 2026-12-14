@@ -21,7 +21,7 @@ import toast from 'react-hot-toast';
 import { cn, formatQty } from '@/lib/utils';
 import { runDurationMs, formatDuration, estimateFinishIso } from '@/lib/machineSpeed';
 import { JOBS_CHANGED_EVENT } from '@/lib/constants/events';
-import { canDeptManageMachineBoard } from '@/lib/constants/departments';
+import { canDeptManageMachineBoard, canDeptDelete } from '@/lib/constants/departments';
 import type { DeptPermissions } from '@/lib/constants/departments';
 import type { Machine, MachineQueueItem } from '@/lib/types';
 import { ConfirmModal } from './modals';
@@ -333,7 +333,7 @@ export default function MachineBoard({ dept, collapsed }: Props) {
               canManage={canManage}
               busy={busy}
               onToggleFault={() => toggleFault(m)}
-              onRemove={() => setConfirmRemove(m)}
+              onRemove={canDeptDelete(dept, 'machine_board') ? () => setConfirmRemove(m) : undefined}
               mutate={mutate}
             />
           ))}
@@ -410,7 +410,7 @@ function MachineCard({
   canManage:     boolean;
   busy:          boolean;
   onToggleFault: () => void;
-  onRemove:      () => void;
+  onRemove?:     () => void;
   mutate:        (fn: () => Promise<Response>, okMsg?: string) => Promise<boolean>;
 }) {
   const [showAddJob, setShowAddJob] = useState(false);
@@ -530,7 +530,7 @@ function MachineCard({
               >
                 {machine.is_active ? 'Mark fault' : 'Mark working'}
               </button>
-              <button
+              {onRemove && (<button
                 onClick={onRemove}
                 disabled={busy}
                 title="Remove machine"
@@ -538,7 +538,7 @@ function MachineCard({
                 className="inline-flex items-center justify-center px-1.5 py-0.5 rounded-lg border border-white/10 text-[var(--glass-muted)] hover:bg-red-400/15 hover:text-red-200 disabled:opacity-40"
               >
                 <X className="w-3 h-3" aria-hidden="true" />
-              </button>
+              </button>)}
             </>
           )}
         </div>

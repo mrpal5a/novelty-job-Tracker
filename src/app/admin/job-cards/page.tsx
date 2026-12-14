@@ -6,8 +6,7 @@
 import { notFound } from 'next/navigation';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getClaimsUser } from '@/lib/supabase/claims';
-import { getDeptPermissions, canDeptAcceptJobCards, canDeptEditJobCards } from '@/lib/constants/departments';
-import { deptKeyOf } from '@/lib/identity';
+import { getUserPermissions, canDeptAcceptJobCards, canDeptEditJobCards } from '@/lib/constants/departments';
 import JobCardsManager from '@/components/admin/JobCardsManager';
 
 export const dynamic = 'force-dynamic';
@@ -15,7 +14,7 @@ export const metadata = { title: 'Job Cards', robots: { index: false, follow: fa
 
 export default async function JobCardsPage() {
   const user = await getClaimsUser(await createServerSupabaseClient());
-  const perms = await getDeptPermissions(deptKeyOf(user));
+  const perms = await getUserPermissions(user);
   if (!perms) notFound();
   return (
     <div className="space-y-4">

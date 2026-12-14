@@ -116,7 +116,7 @@ const PLATE_EXPORT_COLUMNS: CsvColumn<Plate>[] = [
   { header: 'Added',           value: (p) => csvTimestamp(p.created_at) },
 ];
 
-export default function PlatesManager({ canManage, canManageMaterials = false }: { canManage: boolean; canManageMaterials?: boolean }) {
+export default function PlatesManager({ canManage, canDelete = false, canManageMaterials = false, canDeleteMaterials = false }: { canManage: boolean; canDelete?: boolean; canManageMaterials?: boolean; canDeleteMaterials?: boolean }) {
   const [search,      setSearch]      = useState('');
   const [searchField, setSearchField] = useState('all');
   const sizes = useSizePair();
@@ -231,7 +231,7 @@ export default function PlatesManager({ canManage, canManageMaterials = false }:
   return (
     <div className="space-y-3">
       {/* Toolbar — on a phone: search, then field + sizes, then the buttons. */}
-      <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
+      <div className="flex flex-wrap items-center gap-2">
         <select
           value={searchField}
           onChange={(e) => setSearchField(e.target.value)}
@@ -248,7 +248,7 @@ export default function PlatesManager({ canManage, canManageMaterials = false }:
           ))}
         </select>
 
-        <div className="relative order-first basis-full sm:order-none sm:basis-auto sm:flex-1">
+        <div className="relative order-first basis-full sm:order-none sm:flex-[1_1_280px]">
           <Search
             className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--glass-muted)]"
             aria-hidden="true"
@@ -274,7 +274,7 @@ export default function PlatesManager({ canManage, canManageMaterials = false }:
 
         <CsvExportButton fetchRows={fetchAllPlates} count={total} columns={PLATE_EXPORT_COLUMNS} filename="plates" />
 
-        {canManageMaterials && <ManageMaterialsButton />}
+        {canManageMaterials && <ManageMaterialsButton canDelete={canDeleteMaterials} />}
 
         {canManage && (
           <Button intent="primary" icon={Plus} onClick={() => setAdding(true)} className="max-sm:ml-auto">
@@ -408,7 +408,7 @@ export default function PlatesManager({ canManage, canManageMaterials = false }:
                               Cancel
                             </button>
                           </div>
-                        ) : (
+                        ) : canDelete && (
                           <button
                             onClick={() => setConfirmId(plate.id)}
                             aria-label={`Delete plate for ${plate.party || plate.item_name || 'this plate'}`}
@@ -532,7 +532,7 @@ export default function PlatesManager({ canManage, canManageMaterials = false }:
                                 >
                                   <Copy className="w-3.5 h-3.5" aria-hidden="true" />
                                 </button>
-                                <button
+                                {canDelete && (<button
                                   onClick={() => setConfirmId(plate.id)}
                                   aria-label={`Delete plate for ${plate.party || plate.item_name || 'this plate'}`}
                                   title="Delete"
@@ -543,7 +543,7 @@ export default function PlatesManager({ canManage, canManageMaterials = false }:
                                   )}
                                 >
                                   <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                                </button>
+                                </button>)}
                               </div>
                             )}
                           </td>

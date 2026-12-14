@@ -60,6 +60,9 @@ type SearchResponse = {
   flatbed: { id: string; serial_no: number; length: string | null; width: string | null; shape: string | null; location: string | null }[];
   stock:   { id: string; kind: string; party: string; job_name: string | null; pm_code: string | null; job_card_number: string | null; qty: number; location: string | null }[];
   parties: { id: string; name: string }[];
+  /** Set when nothing matched what was typed and these are the results
+   *  for its typos corrected ("rivreline" → "riverline"). */
+  didYouMean?: string;
 };
 
 type Row = {
@@ -152,7 +155,8 @@ export default function CommandPalette({
   }, [q, open]);
 
   const rows = useMemo<Row[]>(() => {
-    const term = q.trim();
+    // A corrected search highlights, and links on, the word it searched for.
+    const term = data?.didYouMean ?? q.trim();
     const enc  = encodeURIComponent(term);
     // Open the plate/die page on the field that matched: the rack, else a
     // size (2–4 digits, as the search route reads it), else All fields.
@@ -340,6 +344,11 @@ export default function CommandPalette({
           ))}
         </div>
 
+        {data?.didYouMean && rows.length > 0 && (
+          <p role="status" className="shrink-0 border-b border-brand-line-soft px-5 py-2.5 text-sm text-brand-muted">
+            No exact match for <span className="text-brand-ink">“{term}”</span>. Showing results for <strong className="font-semibold text-brand-ink">{data.didYouMean}</strong>.
+          </p>
+        )}
         <div className="flex min-h-0 flex-1">
         <div ref={listRef} id="palette-results" role="listbox" aria-label="Results" className="min-h-0 flex-1 overflow-y-auto pb-2">
           {groups.map((g, gi) => (

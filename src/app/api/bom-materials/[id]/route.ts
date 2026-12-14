@@ -16,8 +16,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getClaimsUser } from '@/lib/supabase/claims';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { getDeptPermissions, canDeptDecideBOM } from '@/lib/constants/departments';
-import { deptKeyOf } from '@/lib/identity';
+import { getUserPermissions, canDeptDecideBOM } from '@/lib/constants/departments';
+import { refuseDelete } from '@/lib/api/deleteGate';
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -37,7 +37,7 @@ async function requireDecide() {
   if (!user) {
     return { error: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) } as const;
   }
-  const perms = await getDeptPermissions(deptKeyOf(user));
+  const perms = await getUserPermissions(user);
   if (!perms || !canDeptDecideBOM(perms)) {
     return {
       error: NextResponse.json(
@@ -104,6 +104,8 @@ export async function DELETE(_request: NextRequest, { params }: Params) {
 
   const gate = await requireDecide();
   if ('error' in gate) return gate.error;
+  const noDelete = await refuseDelete('bom', 'delete materials');
+  if (noDelete) return noDelete;
 
   const admin = createAdminClient();
 

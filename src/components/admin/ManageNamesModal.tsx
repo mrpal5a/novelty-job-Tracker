@@ -32,8 +32,8 @@ export const nameKey = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
 
 /** `url` serves GET { [plural]: Item[] }, POST { name } → { [singular]: Item },
  *  DELETE `${url}/${id}`. */
-export default function ManageNamesModal({ title, subtitle, icon: Icon, url, plural, singular, queryKey, onClose }: {
-  title: string; subtitle: string; icon: LucideIcon; url: string;
+export default function ManageNamesModal({ title, subtitle, icon: Icon, url, plural, singular, queryKey, canDelete = false, onClose }: {
+  title: string; subtitle: string; icon: LucideIcon; url: string; canDelete?: boolean;
   plural: string; singular: string; queryKey: readonly string[]; onClose: () => void;
 }) {
   const titleId = useId();
@@ -189,7 +189,7 @@ export default function ManageNamesModal({ title, subtitle, icon: Icon, url, plu
               {shown.map((p) => (
                 <li key={p.id} className="flex items-center justify-between gap-3 py-2">
                   <span className="text-sm text-[var(--glass-ink)] truncate">{p.name}</span>
-                  <button
+                  {canDelete && (<button
                     type="button"
                     onClick={() => (confirming === p.id ? remove(p) : setConfirming(p.id))}
                     onBlur={() => setConfirming((id) => (id === p.id ? null : id))}
@@ -205,7 +205,7 @@ export default function ManageNamesModal({ title, subtitle, icon: Icon, url, plu
                   >
                     <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                     {busyId === p.id ? 'Removing…' : confirming === p.id ? 'Confirm' : 'Remove'}
-                  </button>
+                  </button>)}
                 </li>
               ))}
             </ul>

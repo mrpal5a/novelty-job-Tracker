@@ -68,9 +68,9 @@ const VIEWS: { value: View; label: string }[] = [
   { value: 'each',     label: 'Each request' },
 ];
 
-type Props = { canDecide: boolean; canManageStock: boolean };
+type Props = { canDecide: boolean; canManageStock: boolean; canDelete?: boolean };
 
-export default function BomRequestsList({ canDecide, canManageStock }: Props) {
+export default function BomRequestsList({ canDecide, canManageStock, canDelete = false }: Props) {
   const queryClient = useQueryClient();
 
   const [filter, setFilter] = useState<Filter>('pending');
@@ -339,7 +339,7 @@ export default function BomRequestsList({ canDecide, canManageStock }: Props) {
                 onDecline={setDeclining}
                 onWithdraw={(r) => act(r, 'withdraw')}
                 onReopen={(r) => act(r, 'reopen')}
-                onDelete={setDeleting}
+                onDelete={canDelete ? setDeleting : undefined}
                 onOrderAll={(_g, _w, rs) => setOrdering(rs)}
                 onReceive={receive}
               />
@@ -374,7 +374,7 @@ export default function BomRequestsList({ canDecide, canManageStock }: Props) {
           onDecline={setDeclining}
           onWithdraw={(r) => act(r, 'withdraw')}
           onReopen={(r) => act(r, 'reopen')}
-          onDelete={setDeleting}
+          onDelete={canDelete ? setDeleting : undefined}
           onOrderAll={(_g, _w, rs) => setOrdering(rs)}
           onReceive={receive}
         />
@@ -388,7 +388,7 @@ export default function BomRequestsList({ canDecide, canManageStock }: Props) {
           onDecline={setDeclining}
           onWithdraw={(r) => act(r, 'withdraw')}
           onReopen={(r) => act(r, 'reopen')}
-          onDelete={setDeleting}
+          onDelete={canDelete ? setDeleting : undefined}
           onOrderAll={(_g, _w, rs) => setOrdering(rs)}
           onReceive={receive}
         />

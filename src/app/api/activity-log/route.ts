@@ -13,8 +13,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getClaimsUser } from '@/lib/supabase/claims';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { getDeptPermissions } from '@/lib/constants/departments';
-import { deptKeyOf } from '@/lib/identity';
+import { getUserPermissions } from '@/lib/constants/departments';
 import { containsPattern } from '@/lib/search';
 import { ACTIVITY_PAGE_SIZE, tablesInSection } from '@/lib/activityLog';
 
@@ -26,7 +25,7 @@ export async function GET(request: NextRequest) {
   const user = await getClaimsUser(supabase);
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-  const perms = await getDeptPermissions(deptKeyOf(user));
+  const perms = await getUserPermissions(user);
   if (!perms?.isSuperAdmin) {
     return NextResponse.json({ error: 'Only Admin can view the activity log' }, { status: 403 });
   }

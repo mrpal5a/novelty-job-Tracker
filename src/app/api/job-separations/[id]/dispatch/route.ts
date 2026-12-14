@@ -16,7 +16,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getClaimsUser } from '@/lib/supabase/claims';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { getDeptPermissions, canDeptRecordDispatchedQty } from '@/lib/constants/departments';
+import { getUserPermissions, canDeptRecordDispatchedQty } from '@/lib/constants/departments';
 import { deptKeyOf } from '@/lib/identity';
 import { containsPattern } from '@/lib/search';
 import { dispatchCheck } from '@/lib/dispatchChecks';
@@ -31,7 +31,7 @@ export async function POST(request: NextRequest, { params }: Params) {
   const user = await getClaimsUser(supabase);
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-  const perms = await getDeptPermissions(deptKeyOf(user));
+  const perms = await getUserPermissions(user);
   if (!canDeptRecordDispatchedQty(perms)) {
     return NextResponse.json({ error: 'Your department can\'t record dispatches here. Admin grants it in Departments.' }, { status: 403 });
   }

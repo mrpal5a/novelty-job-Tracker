@@ -17,9 +17,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getClaimsUser } from '@/lib/supabase/claims';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { getDeptPermissions, canDeptUseBOM, canDeptSeeMaterialRates } from '@/lib/constants/departments';
+import { getUserPermissions, canDeptUseBOM, canDeptSeeMaterialRates } from '@/lib/constants/departments';
 import { materialExpense, withoutRates, BOM_JOB_SUMMARY_SELECT } from '@/lib/bom';
-import { deptKeyOf } from '@/lib/identity';
 
 const STATUSES = ['pending', 'ordered', 'declined', 'cancelled'] as const;
 
@@ -34,7 +33,7 @@ async function requireBomAccess() {
     return { error: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) } as const;
   }
 
-  const perms = await getDeptPermissions(deptKeyOf(user));
+  const perms = await getUserPermissions(user);
   if (!canDeptUseBOM(perms)) {
     return {
       error: NextResponse.json({ error: 'Bill of Material access required' }, { status: 403 }),

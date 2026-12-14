@@ -43,7 +43,7 @@ const KIND_LABEL: Record<PaperStockMovementKind, string> = {
  * rack is worth. The value comes from its own endpoint, which refuses
  * departments without the feature, so it is never sent to them at all.
  */
-export default function PaperStockManager({ canManage, canSeeTotals }: { canManage: boolean; canSeeTotals: boolean }) {
+export default function PaperStockManager({ canManage, canDelete = false, canSeeTotals }: { canManage: boolean; canDelete?: boolean; canSeeTotals: boolean }) {
   // The table scrolls, not the page — see useFitToViewport.
   const fitRef = useFitToViewport<HTMLDivElement>();
   const [search,   setSearch]   = useState('');
@@ -306,7 +306,7 @@ export default function PaperStockManager({ canManage, canSeeTotals }: { canMana
                             {widthOpen && (
                               <tr className="border-b border-white/8 bg-[var(--glass-bg)]">
                                 <td colSpan={columns.length + (canManage ? 1 : 0)} className="py-3 pr-4 pl-12">
-                                  <StockLineDetail line={line} canManage={canManage} onAdjust={setAdjusting} rollValue={value?.by_roll ?? null} />
+                                  <StockLineDetail line={line} canManage={canManage} canDelete={canDelete} onAdjust={setAdjusting} rollValue={value?.by_roll ?? null} />
                                 </td>
                               </tr>
                             )}
@@ -359,8 +359,9 @@ function ExpandButton({ open, label, onToggle }: { open: boolean; label: string;
 // ── One expanded line: its rolls, then its ledger ─────────────────
 
 function StockLineDetail({
-  line, canManage, onAdjust, rollValue,
+  line, canManage, canDelete, onAdjust, rollValue,
 }: {
+  canDelete: boolean;
   line: StockLine; canManage: boolean; onAdjust: (roll: PaperRoll) => void;
   /** ₹ per roll id — null when the department doesn't see money totals. */
   rollValue: Record<string, number> | null;
@@ -439,12 +440,12 @@ function StockLineDetail({
                     ) : (
                       <>
                         <Button size="sm" icon={Pencil} onClick={() => onAdjust(roll)}>Adjust</Button>
-                        <Button
+                        {canDelete && <Button
                           size="sm" intent="danger" icon={Trash2}
                           aria-label={`Delete ${roll.ref}`}
                           title="Delete a roll entered by mistake — use Adjust → 0 to write off a used roll"
                           onClick={() => setConfirmDeleteId(roll.id)}
-                        />
+                        />}
                       </>
                     )}
                   </div>

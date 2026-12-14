@@ -7,15 +7,17 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getClaimsUser } from '@/lib/supabase/claims';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { getDeptPermissions, canDeptManageJobSeparation } from '@/lib/constants/departments';
-import { deptKeyOf } from '@/lib/identity';
+import { getUserPermissions, canDeptManageJobSeparation } from '@/lib/constants/departments';
+import { refuseDelete } from '@/lib/api/deleteGate';
 
 export async function DELETE(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const user = await getClaimsUser(await createServerSupabaseClient());
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-  const perms = await getDeptPermissions(deptKeyOf(user));
+  const perms = await getUserPermissions(user);
+  const noDelete = await refuseDelete('job_separation', 'delete materials');
+  if (noDelete) return noDelete;
   if (!canDeptManageJobSeparation(perms)) {
     return NextResponse.json({ error: 'Only Prepress or Admin can remove materials' }, { status: 403 });
   }

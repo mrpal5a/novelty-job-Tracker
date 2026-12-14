@@ -4,7 +4,7 @@
 // millimetre, whether the stored value or the search carries decimals.
 
 import { describe, expect, it } from 'vitest';
-import { containsPattern, exactFieldRegex, nameMatches, onSearchText, orContains, orMatch, orSizePair, parseSizePair, searchTerms, sizePatterns, startsFirst } from './search';
+import { containsPattern, correctQuery, editDistance, exactFieldRegex, nameMatches, onSearchText, orContains, orMatch, orSizePair, parseSizePair, searchTerms, sizePatterns, startsFirst } from './search';
 
 describe('searchTerms', () => {
   it('squashes case, spaces and punctuation, phrase and words alike', () => {
@@ -158,5 +158,49 @@ describe('orSizePair', () => {
 
   it('with one size blank, looks for the other on either side', () => {
     expect(orSizePair(['length', 'width'], '', '87')).toBe(orMatch([], ['length', 'width'], '87'));
+  });
+});
+
+describe('editDistance', () => {
+  it('counts a swapped pair as one slip only when asked (Reports keeps plain Levenshtein)', () => {
+    expect(editDistance('lable', 'label')).toBe(2);
+    expect(editDistance('lable', 'label', true)).toBe(1);
+    expect(editDistance('coromandal', 'coromandel', true)).toBe(1);
+    expect(editDistance('', 'abc', true)).toBe(3);
+  });
+});
+
+describe('correctQuery', () => {
+  const vocab = ['labels', 'riverline', 'label', 'plastic', 'rivulet'];
+
+  it('corrects each unknown word to the closest real one', () => {
+    expect(correctQuery('rivreline', vocab)).toBe('riverline');
+    expect(correctQuery('Rivreline  Lables', vocab)).toBe('riverline labels');
+    expect(correctQuery('plastc', vocab)).toBe('plastic');
+  });
+
+  it('leaves known words, part-words and short words alone', () => {
+    expect(correctQuery('riverlin', vocab)).toBeNull(); // inside "riverline": the search finds it
+    expect(correctQuery('abc', vocab)).toBeNull();
+    expect(correctQuery('abc rivreline', vocab)).toBe('abc riverline');
+  });
+
+  it('keeps anything typed with a digit exactly: a code one digit off is another product', () => {
+    expect(correctQuery('rivreline 2032', vocab)).toBe('riverline 2032');
+    expect(correctQuery('lables 50x50', vocab)).toBe('labels 50x50');
+    expect(correctQuery('UPL03', vocab)).toBeNull();
+    expect(correctQuery('2032', vocab)).toBeNull();
+  });
+
+  it('allows one slip in a 4–5 letter word, two from 6 letters, and gives up beyond', () => {
+    expect(correctQuery('lable', vocab)).toBe('label');
+    expect(correctQuery('lxbxl', vocab)).toBeNull(); // two slips in five letters
+    expect(correctQuery('rivrelin', vocab)).toBe('riverline'); // a swap and a missing letter
+    expect(correctQuery('rvirelin', vocab)).toBeNull(); // three slips
+    expect(correctQuery('zzzzzz', vocab)).toBeNull();
+  });
+
+  it('gives a tie to the commoner word (vocab is most-used first)', () => {
+    expect(correctQuery('labelz', ['labels', 'labela'])).toBe('labels');
   });
 });

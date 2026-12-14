@@ -11,6 +11,7 @@ import { cn } from '@/lib/utils';
 const SECTIONS = [
   { href: '/admin/team',        label: 'Team' },
   { href: '/admin/departments', label: 'Departments' },
+  { href: '/admin/permissions', label: 'Person permissions' },
   { href: '/admin/settings',    label: 'Settings' },
   { href: '/admin/activity',    label: 'Activity Log' },
 ] as const;

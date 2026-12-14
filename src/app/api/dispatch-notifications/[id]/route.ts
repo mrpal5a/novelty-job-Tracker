@@ -18,11 +18,12 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getClaimsUser } from '@/lib/supabase/claims';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { getDeptPermissions, canDeptManageDispatchNotifications } from '@/lib/constants/departments';
+import { getUserPermissions, canDeptManageDispatchNotifications } from '@/lib/constants/departments';
 import { deptKeyOf } from '@/lib/identity';
 import { dispatchCheck } from '@/lib/dispatchChecks';
 import { poKey } from '@/lib/dispatchLedger';
 import { pmKey } from '@/lib/reports';
+import { refuseDelete } from '@/lib/api/deleteGate';
 
 const MANUAL_STATUSES = ['Partial Dispatch', 'Dispatched'] as const;
 
@@ -33,7 +34,7 @@ async function authorise(action: string) {
   const user = await getClaimsUser(supabase);
   if (!user) return { error: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) };
 
-  const perms = await getDeptPermissions(deptKeyOf(user));
+  const perms = await getUserPermissions(user);
   if (!canDeptManageDispatchNotifications(perms)) {
     return { error: NextResponse.json({ error: `Only Dispatch/Admin can ${action} dispatch entries` }, { status: 403 }) };
   }
@@ -114,6 +115,8 @@ export async function DELETE(request: NextRequest, { params }: Params) {
   const { id } = await params;
   const auth = await authorise('remove');
   if (auth.error) return auth.error;
+  const noDelete = await refuseDelete('dispatch_emails', 'remove dispatch entries');
+  if (noDelete) return noDelete;
 
   const admin = createAdminClient();
   const { data: entry, error: readError } = await admin

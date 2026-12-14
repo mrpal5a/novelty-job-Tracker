@@ -18,7 +18,7 @@ const TABS: { value: Tab; label: string }[] = [
   { value: 'flatbed', label: 'Flatbed Dies' },
 ];
 
-export default function DiesTabs({ canManage, canManageMaterials = false }: { canManage: boolean; canManageMaterials?: boolean }) {
+export default function DiesTabs({ canManage, canDelete = false, canManageMaterials = false, canDeleteMaterials = false }: { canManage: boolean; canDelete?: boolean; canManageMaterials?: boolean; canDeleteMaterials?: boolean }) {
   // ?tab=flatbed — the Ctrl K palette links a flatbed die straight to its sheet.
   const [tab, setTab] = useState<Tab>(useSearchParams().get('tab') === 'flatbed' ? 'flatbed' : 'roto');
 
@@ -46,8 +46,8 @@ export default function DiesTabs({ canManage, canManageMaterials = false }: { ca
       </div>
 
       {tab === 'roto'
-        ? <DiesManager canManage={canManage} canManageMaterials={canManageMaterials} />
-        : <FlatbedDiesManager canManage={canManage} />}
+        ? <DiesManager canManage={canManage} canDelete={canDelete} canManageMaterials={canManageMaterials} canDeleteMaterials={canDeleteMaterials} />
+        : <FlatbedDiesManager canManage={canManage} canDelete={canDelete} />}
     </div>
   );
 }

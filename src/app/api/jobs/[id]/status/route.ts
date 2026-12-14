@@ -30,14 +30,13 @@ import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getClaimsUser } from '@/lib/supabase/claims';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { upsertRemainingStock, clearRemainingStock, addExtraStock } from '@/lib/api/labelStock';
-import { getDeptPermissions, canDeptSetStage, canDeptOverridePOClosed, deptNamesForStage } from '@/lib/constants/departments';
+import { getUserPermissions, canDeptSetStage, canDeptOverridePOClosed, deptNamesForStage } from '@/lib/constants/departments';
 import { NOT_YOUR_STAGE, notYourStageTitle } from '@/lib/stageBlocked';
 import { getPrerequisite, getVisibleStages, isStageSkipped, isPerReleaseStage, isBackwardMove, stageIndex, NOTIFICATION_TRIGGER_STAGES, DISPATCH_STAGES } from '@/lib/constants/stages';
 import { toMonthKey } from '@/lib/utils';
 import { dispatchedOnTime } from '@/lib/jobViews';
 import type { Stage } from '@/lib/constants/stages';
 import type { StatusChangePayload, Job } from '@/lib/types';
-import { deptKeyOf } from '@/lib/identity';
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -104,7 +103,7 @@ async function applyStatusChange(request: NextRequest, { params }: Params) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  const perms = await getDeptPermissions(deptKeyOf(user));
+  const perms = await getUserPermissions(user);
   if (!perms) {
     return NextResponse.json({ error: 'Invalid department in token' }, { status: 403 });
   }

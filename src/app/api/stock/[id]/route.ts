@@ -11,8 +11,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getClaimsUser } from '@/lib/supabase/claims';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { getDeptPermissions, canDeptManageStock } from '@/lib/constants/departments';
-import { deptKeyOf } from '@/lib/identity';
+import { getUserPermissions, canDeptManageStock } from '@/lib/constants/departments';
+import { refuseDelete } from '@/lib/api/deleteGate';
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -23,7 +23,7 @@ async function authorise(verb: string) {
   const user = await getClaimsUser(supabase);
   if (!user) return { error: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) };
 
-  const perms = await getDeptPermissions(deptKeyOf(user));
+  const perms = await getUserPermissions(user);
   if (!perms) return { error: NextResponse.json({ error: 'Invalid department' }, { status: 403 }) };
 
   if (!canDeptManageStock(perms)) {
@@ -173,6 +173,8 @@ export async function DELETE(_request: NextRequest, { params }: Params) {
   const { id } = await params;
   const auth = await authorise('delete');
   if (auth.error) return auth.error;
+  const noDelete = await refuseDelete('stock', 'delete label stock');
+  if (noDelete) return noDelete;
 
   const admin = createAdminClient();
   const { data, error } = await admin

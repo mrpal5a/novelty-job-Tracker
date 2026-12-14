@@ -34,7 +34,7 @@ const quietBtn = cn(btnCls, 'border border-brand-border bg-white text-brand-ink 
 // press floor's "Print on" picker uses.
 const METHOD_DOT: Record<string, string> = { Offset: '#DB2777', Flexo: '#047857' };
 
-export default function PrintingUnitsManager() {
+export default function PrintingUnitsManager({ canDelete = false }: { canDelete?: boolean }) {
   const [units,   setUnits]   = useState<PrintingUnit[]>([]);
   const [loading, setLoading] = useState(true);
   const [error,   setError]   = useState<string | null>(null);
@@ -329,14 +329,14 @@ export default function PrintingUnitsManager() {
                         {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
                         {u.is_active ? 'Retire' : 'Reactivate'}
                       </button>
-                      <button
+                      {canDelete && (<button
                         onClick={() => setPendingDelete(u)}
                         disabled={busy}
                         aria-label={`Delete ${u.name}`}
                         className={cn(btnCls, 'w-11 px-0 text-brand-danger hover:bg-[#FEF2F2]')}
                       >
                         <Trash2 className="h-4 w-4" aria-hidden="true" />
-                      </button>
+                      </button>)}
                     </span>
                   </div>
                 )}

@@ -17,12 +17,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getClaimsUser } from '@/lib/supabase/claims';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { getDeptPermissions, canDeptSetRunStage } from '@/lib/constants/departments';
+import { getUserPermissions, canDeptSetRunStage } from '@/lib/constants/departments';
 import { RUN_STAGES } from '@/lib/constants/runStages';
 import { toMonthKey } from '@/lib/utils';
 import { dispatchedOnTime } from '@/lib/jobViews';
 import type { PrintRunStage } from '@/lib/types';
-import { deptKeyOf } from '@/lib/identity';
 
 type Params = { params: Promise<{ id: string; runId: string }> };
 
@@ -35,7 +34,7 @@ export async function POST(request: NextRequest, { params }: Params) {
   const user = await getClaimsUser(supabase);
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-  const perms = await getDeptPermissions(deptKeyOf(user));
+  const perms = await getUserPermissions(user);
   if (!perms) return NextResponse.json({ error: 'Invalid department in token' }, { status: 403 });
 
   const body: { new_stage?: PrintRunStage; notes?: string; qc_remark?: string } = await request.json();

@@ -12,10 +12,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getClaimsUser } from '@/lib/supabase/claims';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { getDeptPermissions } from '@/lib/constants/departments';
+import { getUserPermissions } from '@/lib/constants/departments';
 import { toMonthKey } from '@/lib/utils';
 import { dispatchedOnTime } from '@/lib/jobViews';
-import { deptKeyOf } from '@/lib/identity';
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -30,7 +29,7 @@ export async function PATCH(request: NextRequest, { params }: Params) {
   // force-dispatching without a production run skips normal validation, so
   // it stays a bare super-admin-only override, not an independently
   // grantable feature.
-  const perms = await getDeptPermissions(deptKeyOf(user));
+  const perms = await getUserPermissions(user);
   if (!perms?.isSuperAdmin) {
     return NextResponse.json(
       { error: 'Only Admin can override-dispatch a release — advance its production run instead' },

@@ -33,7 +33,7 @@ const TABS: { value: Tab; label: string }[] = [
   { value: 'materials', label: 'Materials' },
 ];
 
-export default function BomTabs({ canDecide, canManageStock, canSeeTotals, canSeeRates }: { canDecide: boolean; canManageStock: boolean; canSeeTotals: boolean; canSeeRates: boolean }) {
+export default function BomTabs({ canDecide, canManageStock, canSeeTotals, canSeeRates, canDeleteBom = false, canDeletePaper = false }: { canDecide: boolean; canManageStock: boolean; canSeeTotals: boolean; canSeeRates: boolean; canDeleteBom?: boolean; canDeletePaper?: boolean }) {
   // Costing first for everyone — "is this order worth taking" is the
   // question the section exists to answer; the Requests badge flags the
   // rest.
@@ -76,9 +76,9 @@ export default function BomTabs({ canDecide, canManageStock, canSeeTotals, canSe
       </div>
 
       {tab === 'costing'   && <BomCostingTable canDecide={canDecide} canSeeTotals={canSeeTotals} canSeeRates={canSeeRates} />}
-      {tab === 'requests'  && <BomRequestsList canDecide={canDecide} canManageStock={canManageStock} />}
-      {tab === 'inventory' && <PaperStockManager canManage={canManageStock} canSeeTotals={canSeeTotals && canSeeRates} />}
-      {tab === 'materials' && canSeeRates && <BomMaterialsManager canManage={canDecide} />}
+      {tab === 'requests'  && <BomRequestsList canDecide={canDecide} canManageStock={canManageStock} canDelete={canDeleteBom} />}
+      {tab === 'inventory' && <PaperStockManager canManage={canManageStock} canDelete={canDeletePaper} canSeeTotals={canSeeTotals && canSeeRates} />}
+      {tab === 'materials' && canSeeRates && <BomMaterialsManager canManage={canDecide} canDelete={canDeleteBom} />}
     </div>
   );
 }

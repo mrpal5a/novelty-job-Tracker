@@ -23,41 +23,9 @@ import type { DepartmentRecord } from '@/lib/types';
 import { ConfirmModal } from './modals';
 import AddDepartmentModal from './AddDepartmentModal';
 import { DEPARTMENTS_KEY } from '@/hooks/useReferenceData';
+import { FEATURES } from '@/lib/constants/features';
+import { Pill, PillGroup } from './Pill';
 
-const FEATURES: { key: string; label: string }[] = [
-  { key: 'printing_edit',                 label: 'Set printing method' },
-  { key: 'job_detail_edit',                label: 'Edit job details' },
-  { key: 'stock_view',                     label: 'See label stock' },
-  { key: 'stock_edit',                     label: 'Manage label stock (add, edit, dispatch, delete)' },
-  { key: 'dispatch_notifications',         label: 'Send dispatch emails' },
-  { key: 'dispatch_qty_view',              label: 'See dispatched quantities on Job Separation' },
-  { key: 'dispatch_qty_edit',              label: 'Add dispatched quantities on Job Separation (includes seeing them)' },
-  { key: 'box_slip_print',                 label: 'Print box slips' },
-  { key: 'roll_slip_print',                label: 'Print roll slips' },
-  { key: 'party_contacts_manage',          label: 'Manage party contacts' },
-  { key: 'dies_plates_edit',               label: 'Manage dies & plates' },
-  { key: 'cylinders_edit',                 label: 'Manage cylinders' },
-  { key: 'shade_card_manage',              label: 'Manage shade cards' },
-  { key: 'job_separation_edit',            label: 'Manage job separation' },
-  { key: 'job_card_edit',                  label: 'Make & edit job cards (everyone can view; only Admin deletes)' },
-  { key: 'job_card_accept',                label: 'Accept job cards for production (an accepted card is locked; only Admin can cancel)' },
-  { key: 'job_separation_total_view',      label: 'See money totals (Job Separation total, BOM totals, paper stock value)' },
-  { key: 'prepress_todo_manage',           label: 'Manage Prepress Todo checklist' },
-  { key: 'meter_calculator_use',           label: 'Use Meter Calculator' },
-  { key: 'register_manage',                label: 'Access Register (Follow-ups)' },
-  { key: 'bom_use',                        label: 'Access Bill of Material (cost jobs, request material)' },
-  { key: 'bom_decide',                     label: 'Answer BOM requests & manage material rates' },
-  { key: 'bom_rates_view',                 label: 'See material rates (₹/m², expense, stock value)' },
-  { key: 'paper_stock_manage',             label: 'Manage paper stock (receive, adjust rolls)' },
-  { key: 'notification_recipients_manage', label: 'Manage Dispatch Alerts recipients' },
-  { key: 'team_manage',                    label: 'Manage team logins' },
-  { key: 'export_data',                    label: 'Run data export' },
-  { key: 'delivery_date_edit',             label: 'Edit delivery date' },
-  { key: 'slitting_confirm',               label: 'Confirm slitting' },
-  { key: 'print_run_manage',               label: 'Manage print runs' },
-  { key: 'machine_board_manage',           label: 'Manage machine board' },
-  { key: 'po_closed_override',             label: 'Override PO Closed' },
-];
 
 export default function DepartmentsManager() {
   const [departments, setDepartments] = useState<DepartmentRecord[]>([]);
@@ -430,43 +398,5 @@ function Field({ label, htmlFor, hint, children }: { label: string; htmlFor: str
       {children}
       {hint && <p className="text-xs text-brand-muted">{hint}</p>}
     </div>
-  );
-}
-
-function PillGroup({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
-  return (
-    <div className="flex flex-col gap-2.5">
-      <span className="text-[10px] font-medium uppercase tracking-[0.025em] text-brand-muted">{label}</span>
-      <div className="flex flex-wrap gap-2">{children}</div>
-      {hint && <p className="text-xs text-brand-muted">{hint}</p>}
-    </div>
-  );
-}
-
-function Pill({
-  on, disabled, onClick, role, children,
-}: {
-  on: boolean;
-  disabled?: boolean;
-  onClick: () => void;
-  role?: 'radio';
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      role={role}
-      aria-pressed={role ? undefined : on}
-      aria-checked={role ? on : undefined}
-      disabled={disabled}
-      onClick={onClick}
-      className={cn(
-        'inline-flex min-h-10 items-center rounded-full border px-3 text-[13px] font-medium transition-colors disabled:cursor-not-allowed',
-        on ? 'border-brand-primary bg-brand-primary text-white' : 'border-brand-border bg-white text-brand-muted hover:text-brand-ink',
-        disabled && on && 'opacity-60',
-      )}
-    >
-      {children}
-    </button>
   );
 }

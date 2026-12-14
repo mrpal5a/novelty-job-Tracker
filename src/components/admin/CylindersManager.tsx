@@ -59,7 +59,7 @@ const fieldCls = cn(
   'focus:border-emerald-300/70 focus:shadow-[0_0_0_4px_rgba(124,240,190,0.22)] transition-all',
 );
 
-export default function CylindersManager({ canManage }: { canManage: boolean }) {
+export default function CylindersManager({ canManage, canDelete = false }: { canManage: boolean; canDelete?: boolean }) {
   const queryClient = useQueryClient();
   const [search,    setSearch]    = useState('');
   const [type,      setType]      = useState<'all' | Cylinder['type']>('all');
@@ -163,7 +163,7 @@ export default function CylindersManager({ canManage }: { canManage: boolean }) 
             Cancel
           </button>
         </>
-      ) : (
+      ) : canDelete && (
         <button
           onClick={() => setConfirmId(c.id)}
           aria-label={`Delete cylinder ${c.serial_no}`}

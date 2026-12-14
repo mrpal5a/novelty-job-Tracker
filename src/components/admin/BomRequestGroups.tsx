@@ -117,7 +117,7 @@ type Props = {
   onDecline:      (r: BomMaterialRequestWithJob) => void;
   onWithdraw:     (r: BomMaterialRequestWithJob) => void;
   onReopen:       (r: BomMaterialRequestWithJob) => void;
-  onDelete:       (r: BomMaterialRequestWithJob) => void;
+  onDelete?:      (r: BomMaterialRequestWithJob) => void;
   onOrderAll:     (group: RequestGroup, width: number, requests: BomMaterialRequestWithJob[]) => void;
   onReceive:      (group: RequestGroup, width: number, requests: BomMaterialRequestWithJob[]) => void;
 };
@@ -243,7 +243,7 @@ function RequestLine({
   onReceiveOne?: (r: BomMaterialRequestWithJob) => void;   // flat view: receive this one
   onOrder: (r: BomMaterialRequestWithJob) => void; onDecline: (r: BomMaterialRequestWithJob) => void;
   onWithdraw: (r: BomMaterialRequestWithJob) => void; onReopen: (r: BomMaterialRequestWithJob) => void;
-  onDelete: (r: BomMaterialRequestWithJob) => void;
+  onDelete?: (r: BomMaterialRequestWithJob) => void;
 }) {
   const job = r.job;
   const closed = !isOpen(r);                                              // done with: received, declined, withdrawn
@@ -258,7 +258,7 @@ function RequestLine({
     // Cancel order), so there's no per-request undo for it.
     ...(canDecide && (r.status === 'ordered' || r.status === 'declined') && !r.received_at && !r.order_id
       ? [{ label: 'Undo decision', icon: Undo2, onClick: () => onReopen(r) }] : []),
-    ...(canDecide ? [{ label: 'Delete request', icon: Trash2, onClick: () => onDelete(r), danger: true }] : []),
+    ...(canDecide && onDelete ? [{ label: 'Delete request', icon: Trash2, onClick: () => onDelete(r), danger: true }] : []),
   ];
 
   // The order spec leads the line. Its tint is the line's state: amber =

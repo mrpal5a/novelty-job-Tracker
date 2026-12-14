@@ -8,11 +8,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getClaimsUser } from '@/lib/supabase/claims';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { getDeptPermissions, canDeptSeePrices } from '@/lib/constants/departments';
+import { getUserPermissions, canDeptSeePrices } from '@/lib/constants/departments';
 import { createJobRecord } from '@/lib/jobs/createJob';
 import type { AddJobFormData } from '@/lib/types';
 import { onSearchText, orContains, searchAsPhrase, searchTerms } from '@/lib/search';
-import { deptKeyOf } from '@/lib/identity';
 
 // ── GET ───────────────────────────────────────────────────────
 export async function GET(request: NextRequest) {
@@ -53,7 +52,7 @@ export async function GET(request: NextRequest) {
 
   // The line's rate rides along only for those who may see prices.
   // Logins can't read it (migration 104): with prices, through the service role.
-  const seePrices = canDeptSeePrices(await getDeptPermissions(deptKeyOf(user)));
+  const seePrices = canDeptSeePrices(await getUserPermissions(user));
   let query = (seePrices ? createAdminClient() : supabase)
     .from('jobs')
     .select(`*, job_stage_timestamps(stage), printing_units(id, name, printing_method), job_separations(${seePrices ? 'rate, ' : ''}unit, material_name)`)
@@ -85,7 +84,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  const perms = await getDeptPermissions(deptKeyOf(user));
+  const perms = await getUserPermissions(user);
   if (!perms) {
     return NextResponse.json({ error: 'Invalid department in token' }, { status: 403 });
   }

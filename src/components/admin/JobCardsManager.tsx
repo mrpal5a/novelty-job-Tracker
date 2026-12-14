@@ -60,8 +60,8 @@ export default function JobCardsManager({ canManage, canAccept }: { canManage: b
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
-        <div className="relative order-first basis-full sm:order-none sm:basis-auto sm:flex-1">
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="relative order-first basis-full sm:order-none sm:flex-[1_1_280px]">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--glass-muted)]" aria-hidden="true" />
           <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search PM code, job name, party, PO or number"
             aria-label="Search job cards" data-global-search className={cn(fieldCls, 'pl-9 pr-11 rounded-xl')} />

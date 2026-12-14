@@ -9,11 +9,10 @@ import { NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getClaimsUser } from '@/lib/supabase/claims';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { getDeptPermissions, canDeptExportData } from '@/lib/constants/departments';
+import { getUserPermissions, canDeptExportData } from '@/lib/constants/departments';
 import { buildExportFiles } from '@/lib/export/adminExport';
 import { createZip } from '@/lib/export/zip';
 import { getBranding, slugify } from '@/lib/branding';
-import { deptKeyOf } from '@/lib/identity';
 
 // zlib and Buffer — this cannot run on the edge runtime.
 export const runtime = 'nodejs';
@@ -28,7 +27,7 @@ export async function GET() {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  const perms = await getDeptPermissions(deptKeyOf(user));
+  const perms = await getUserPermissions(user);
   if (!perms) {
     return NextResponse.json({ error: 'Invalid department in token' }, { status: 403 });
   }

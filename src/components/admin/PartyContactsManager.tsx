@@ -12,7 +12,7 @@ import { cn, formatAdminDate } from '@/lib/utils';
 import type { PartyContact } from '@/lib/types';
 import AddPartyContactModal from './AddPartyContactModal';
 
-export default function PartyContactsManager({ canEdit }: { canEdit: boolean }) {
+export default function PartyContactsManager({ canEdit, canDelete = false }: { canEdit: boolean; canDelete?: boolean }) {
   const [contacts, setContacts] = useState<PartyContact[]>([]);
   const [loading,  setLoading]  = useState(true);
   const [editing,  setEditing]  = useState<PartyContact | 'new' | null>(null);
@@ -124,7 +124,7 @@ export default function PartyContactsManager({ canEdit }: { canEdit: boolean }) 
                     <Pencil className="w-4 h-4" aria-hidden="true" />
                     Edit
                   </button>
-                  <button
+                  {canDelete && (<button
                     onClick={() => remove(contact)}
                     aria-label={`Remove ${contact.party}`}
                     className={cn(
@@ -135,7 +135,7 @@ export default function PartyContactsManager({ canEdit }: { canEdit: boolean }) 
                   >
                     <Trash2 className="w-4 h-4" aria-hidden="true" />
                     Remove
-                  </button>
+                  </button>)}
                 </div>
               )}
             </li>

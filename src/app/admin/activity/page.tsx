@@ -5,8 +5,7 @@
 import { redirect } from 'next/navigation';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getClaimsUser } from '@/lib/supabase/claims';
-import { getDeptPermissions } from '@/lib/constants/departments';
-import { deptKeyOf } from '@/lib/identity';
+import { getUserPermissions } from '@/lib/constants/departments';
 import { loadDirectory } from '@/lib/teamDirectory';
 import AdminSectionNav from '@/components/admin/AdminSectionNav';
 import ActivityLogView from '@/components/admin/ActivityLogView';
@@ -21,7 +20,7 @@ export const metadata = {
 export default async function ActivityLogPage() {
   const supabase = await createServerSupabaseClient();
   const user = await getClaimsUser(supabase);
-  const perms = await getDeptPermissions(deptKeyOf(user));
+  const perms = await getUserPermissions(user);
   if (!perms?.isSuperAdmin) redirect('/admin');
 
   const { people, departments } = await loadDirectory();

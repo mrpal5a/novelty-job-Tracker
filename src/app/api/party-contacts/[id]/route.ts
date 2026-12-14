@@ -6,8 +6,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getClaimsUser } from '@/lib/supabase/claims';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { getDeptPermissions, canDeptManagePartyContacts } from '@/lib/constants/departments';
-import { deptKeyOf } from '@/lib/identity';
+import { getUserPermissions, canDeptManagePartyContacts } from '@/lib/constants/departments';
+import { refuseDelete } from '@/lib/api/deleteGate';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -20,7 +20,7 @@ export async function PATCH(request: NextRequest, { params }: Params) {
   const user = await getClaimsUser(supabase);
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-  const perms = await getDeptPermissions(deptKeyOf(user));
+  const perms = await getUserPermissions(user);
   if (!canDeptManagePartyContacts(perms)) {
     return NextResponse.json({ error: 'Only Admin can manage party contacts' }, { status: 403 });
   }
@@ -55,7 +55,9 @@ export async function DELETE(request: NextRequest, { params }: Params) {
   const user = await getClaimsUser(supabase);
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-  const perms = await getDeptPermissions(deptKeyOf(user));
+  const perms = await getUserPermissions(user);
+  const noDelete = await refuseDelete('party_contacts', 'delete party contacts');
+  if (noDelete) return noDelete;
   if (!canDeptManagePartyContacts(perms)) {
     return NextResponse.json({ error: 'Only Admin can manage party contacts' }, { status: 403 });
   }

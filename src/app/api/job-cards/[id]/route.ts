@@ -20,11 +20,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getClaimsUser } from '@/lib/supabase/claims';
-import { getDeptPermissions, canDeptEditJobCards } from '@/lib/constants/departments';
-import { deptKeyOf } from '@/lib/identity';
+import { getUserPermissions, canDeptEditJobCards } from '@/lib/constants/departments';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { jobCardWriter, jobCardDbError, loadSourcesOfCard } from '@/lib/api/jobCardSources';
 import { EDIT_NOTE_MAX, freezeCard, jobCardFrom, resolveJobCard, type JobCardRow } from '@/lib/jobCard';
+import { refuseDelete } from '@/lib/api/deleteGate';
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -37,7 +37,7 @@ export async function GET(request: NextRequest, { params }: Params) {
   const supabase = await createServerSupabaseClient();
   const user = await getClaimsUser(supabase);
   if (!user) return refuse('Unauthorized', 401);
-  const perms = await getDeptPermissions(deptKeyOf(user));
+  const perms = await getUserPermissions(user);
   if (!perms) return refuse('Invalid department', 403);
   const edits = canDeptEditJobCards(perms);
   if (id === 'new' ? !edits : !UUID.test(id)) return refuse(id === 'new' ? 'Your department cannot make job cards' : 'Job card not found', id === 'new' ? 403 : 404);
@@ -137,8 +137,10 @@ export async function PATCH(request: NextRequest, { params }: Params) {
 
 export async function DELETE(_request: NextRequest, { params }: Params) {
   const { id } = await params;
-  const writer = await jobCardWriter('admin');
+  const writer = await jobCardWriter('edit');
   if ('denied' in writer) return writer.denied;
+  const noDelete = await refuseDelete('job_cards', 'delete job cards');
+  if (noDelete) return noDelete;
 
   const { data, error } = await createAdminClient().from('job_cards').delete().eq('id', id).select('id').maybeSingle();
   if (error) return jobCardDbError(error);

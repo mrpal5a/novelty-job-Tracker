@@ -17,7 +17,7 @@
 
 import { beforeEach, vi } from 'vitest';
 import { NextRequest } from 'next/server';
-import { invalidateDeptCache } from '@/lib/constants/departments';
+import { forgetOverrides, invalidateDeptCache } from '@/lib/constants/departments';
 
 export type Call = {
   table:   string;                       // table name, or 'rpc:<function>'
@@ -33,6 +33,7 @@ const state = {
   calls: [] as Call[],
   user:  null as { id: string; email: string; app_metadata: Record<string, unknown> } | null,
   reply: (() => undefined) as (c: Call) => Reply,
+  overrides: [] as Record<string, unknown>[] | { code: string; message: string },
 };
 
 function builder(call: Call): any {
@@ -68,7 +69,11 @@ export const db = {
   auth: {
     // The signed-in user's token, for reads made as them (lib/supabase/cached.ts).
     getSession: async () => ({ data: { session: state.user ? { access_token: 'test-token', user: state.user } : null }, error: null }),
-    admin: { getUserById: async (id: string) => ({ data: { user: { id, created_at: '2026-01-01T00:00:00Z' } }, error: null }) },
+    // "user-Dispatch" / "user-Dispatch-2": a login in that department, as signIn() makes.
+    admin: { getUserById: async (id: string) => {
+      const department = /^user-([A-Za-z]+)/.exec(id)?.[1];
+      return { data: { user: { id, created_at: '2026-01-01T00:00:00Z', ...(department && { email: `${department.toLowerCase()}@test.local`, app_metadata: { department } }) } }, error: null };
+    } },
   },
   rpc(fn: string, args?: unknown) {
     const call: Call = { table: `rpc:${fn}`, op: 'rpc', payload: args, filters: [] };
@@ -88,8 +93,10 @@ const DEPARTMENTS = [
   dept('Prepress'), dept('Dispatch'), dept('QC'), dept('Production'),
 ];
 const FEATURES: Record<string, string[]> = {
-  Prepress: ['job_separation_edit', 'job_card_edit'],
-  Dispatch: ['dispatch_notifications'],
+  // The delete keys as migration 122 seeds them: with the edit key where
+  // delete rode on it; job cards and shade cards stay Admin only.
+  Prepress: ['job_separation_edit', 'job_separation_delete', 'job_card_edit'],
+  Dispatch: ['dispatch_notifications', 'dispatch_notifications_delete'],
   QC:       ['shade_card_manage'],
   Production: ['job_card_accept'],
 };
@@ -109,6 +116,9 @@ function departments(c: Call): Reply {
     return { data: Object.entries(STAGES).flatMap(([d, ss]) => ss.map((stage) => ({ department_id: d, stage }))) };
   }
   if (c.table === 'department_run_stage_permissions') return { data: [] };
+  if (c.table === 'user_permission_overrides') { // per-person exceptions (121): setOverrides
+    return Array.isArray(state.overrides) ? { data: state.overrides } : { data: null, error: state.overrides };
+  }
   return undefined;
 }
 
@@ -119,6 +129,13 @@ export function signIn(department: string | null) {
   state.user = department
     ? { id: `user-${department}`, email: `${department.toLowerCase()}@test.local`, app_metadata: { department } }
     : null;
+}
+
+/** The rows every read of user_permission_overrides returns (default none),
+ *  or the error it fails with. */
+export function setOverrides(rows: Record<string, unknown>[] | { code: string; message: string }) {
+  state.overrides = rows;
+  forgetOverrides(); // as a real save does: no stale exceptions from an earlier call
 }
 
 /** Answer the route's queries. Return nothing for "no rows, no error". */
@@ -154,6 +171,7 @@ beforeEach(() => {
   state.calls = [];
   state.user = null;
   state.reply = () => undefined;
+  state.overrides = [];
   void invalidateDeptCache();
 });
 

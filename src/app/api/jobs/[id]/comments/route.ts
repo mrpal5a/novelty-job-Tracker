@@ -8,8 +8,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getClaimsUser } from '@/lib/supabase/claims';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { getDeptPermissions } from '@/lib/constants/departments';
-import { deptKeyOf, appMetaOf } from '@/lib/identity';
+import { getUserPermissions } from '@/lib/constants/departments';
+import { appMetaOf } from '@/lib/identity';
 import { parseNoteId } from '@/lib/notesView';
 import { usernameOf } from '@/lib/username';
 import { pushTo } from '@/lib/push';
@@ -46,7 +46,7 @@ export async function POST(request: NextRequest, { params }: Params) {
   const user = await getClaimsUser(supabase);
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-  const perms = await getDeptPermissions(deptKeyOf(user));
+  const perms = await getUserPermissions(user);
   if (!perms) return NextResponse.json({ error: 'Invalid department' }, { status: 403 });
 
   const body = await request.json();

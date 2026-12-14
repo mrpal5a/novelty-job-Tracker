@@ -14,10 +14,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getClaimsUser } from '@/lib/supabase/claims';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { getDeptPermissions, canDeptUseBOM, canDeptDecideBOM, canDeptSeeMaterialRates } from '@/lib/constants/departments';
+import { getUserPermissions, canDeptUseBOM, canDeptDecideBOM, canDeptSeeMaterialRates } from '@/lib/constants/departments';
 import { withoutRates, BOM_JOB_SUMMARY_SELECT } from '@/lib/bom';
 import { positive, rpcError } from '@/lib/api/paperStockGate';
-import { deptKeyOf } from '@/lib/identity';
 
 const STATUSES = ['ordered', 'received', 'cancelled'] as const;
 
@@ -25,7 +24,7 @@ export async function GET(request: NextRequest) {
   const supabase = await createServerSupabaseClient();
   const user = await getClaimsUser(supabase);
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  const perms = await getDeptPermissions(deptKeyOf(user));
+  const perms = await getUserPermissions(user);
   if (!canDeptUseBOM(perms)) {
     return NextResponse.json({ error: 'Bill of Material access required' }, { status: 403 });
   }
@@ -57,7 +56,7 @@ export async function POST(request: NextRequest) {
   const supabase = await createServerSupabaseClient();
   const user = await getClaimsUser(supabase);
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  const perms = await getDeptPermissions(deptKeyOf(user));
+  const perms = await getUserPermissions(user);
   if (!perms || !canDeptDecideBOM(perms)) {
     return NextResponse.json({ error: 'Only Admin can place a material order' }, { status: 403 });
   }

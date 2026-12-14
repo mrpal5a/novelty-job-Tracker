@@ -4,10 +4,9 @@
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getClaimsUser } from '@/lib/supabase/claims';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { getDeptPermissions, canDeptSeePrices } from '@/lib/constants/departments';
+import { getUserPermissions, canDeptSeePrices } from '@/lib/constants/departments';
 import { redirect } from 'next/navigation';
 import DashboardBoard from '@/components/admin/DashboardBoard';
-import { deptKeyOf } from '@/lib/identity';
 
 export default async function AdminPage() {
   const supabase = await createServerSupabaseClient();
@@ -15,7 +14,7 @@ export default async function AdminPage() {
   const user = await getClaimsUser(supabase);
   if (!user) redirect('/login');
 
-  const perms = await getDeptPermissions(deptKeyOf(user));
+  const perms = await getUserPermissions(user);
   if (!perms) redirect('/login');
 
   // Fetch initial jobs (server-side for first paint)

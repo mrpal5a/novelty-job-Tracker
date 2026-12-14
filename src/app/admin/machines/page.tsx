@@ -6,11 +6,10 @@
 import { getMachineUtilisation, istToday, istDaysBefore } from '@/lib/api/machineAnalytics';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getClaimsUser } from '@/lib/supabase/claims';
-import { getDeptPermissions, canDeptManageMachineBoard } from '@/lib/constants/departments';
+import { getUserPermissions, canDeptManageMachineBoard, canDeptDelete } from '@/lib/constants/departments';
 import MachinesView, { type BoardData } from '@/components/admin/MachinesView';
 import { getMachineBoard } from '@/lib/api/machineBoard';
 import MachineUtilisationReport from '@/components/admin/MachineUtilisationReport';
-import { deptKeyOf } from '@/lib/identity';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,7 +21,7 @@ export const metadata = {
 export default async function MachinesPage() {
   const supabase = await createServerSupabaseClient();
   const user  = await getClaimsUser(supabase);
-  const perms = await getDeptPermissions(deptKeyOf(user));
+  const perms = await getUserPermissions(user);
 
   // Month to date for the card; the last 7 IST days for the report's default.
   const today = istToday();
@@ -36,7 +35,7 @@ export default async function MachinesPage() {
 
   return (
     <div className="flex flex-col gap-10">
-      <MachinesView canManage={canDeptManageMachineBoard(perms)} utilisation={month} initialBoard={board as BoardData} />
+      <MachinesView canManage={canDeptManageMachineBoard(perms)} canDelete={canDeptDelete(perms, 'machine_board')} utilisation={month} initialBoard={board as BoardData} />
 
       <section aria-labelledby="util-report-title" className="flex flex-col gap-4">
         <div className="flex flex-col gap-1">

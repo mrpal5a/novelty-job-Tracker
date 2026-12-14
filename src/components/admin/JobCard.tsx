@@ -14,7 +14,7 @@ import Link from 'next/link';
 import { ChevronDown, ChevronUp, PauseCircle, Pencil, Trash2, CheckCircle2 } from 'lucide-react';
 import { cn, formatAdminDate, formatJobCardNumber, formatQty, getDeliveryCountdown } from '@/lib/utils';
 import { JOB_TYPE_BADGE, urgentBadgeClass, unitDigit, unitCircleClass } from '@/lib/constants/statusColors';
-import { canDeptEditJobDetails } from '@/lib/constants/departments';
+import { canDeptEditJobDetails, canDeptDelete } from '@/lib/constants/departments';
 import { useJobActions } from '@/hooks/useJobActions';
 import type { Job } from '@/lib/types';
 import type { DeptPermissions } from '@/lib/constants/departments';
@@ -256,7 +256,7 @@ function JobCard({
 
         <JobDuplicateButton job={job} onDuplicate={onDuplicate} size="touch" />
 
-        {dept.isSuperAdmin && (
+        {canDeptDelete(dept, 'jobs') && (
           <Button
             intent="danger"
             icon={Trash2}

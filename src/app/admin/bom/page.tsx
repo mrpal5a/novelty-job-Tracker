@@ -12,16 +12,15 @@
 import { redirect } from 'next/navigation';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getClaimsUser } from '@/lib/supabase/claims';
-import { getDeptPermissions, canDeptUseBOM, canDeptDecideBOM, canDeptManagePaperStock, canDeptSeeMoneyTotals, canDeptSeeMaterialRates } from '@/lib/constants/departments';
+import { getUserPermissions, canDeptUseBOM, canDeptDecideBOM, canDeptManagePaperStock, canDeptSeeMoneyTotals, canDeptSeeMaterialRates, canDeptDelete } from '@/lib/constants/departments';
 import BomTabs from '@/components/admin/BomTabs';
-import { deptKeyOf } from '@/lib/identity';
 
 export default async function BomPage() {
   const supabase = await createServerSupabaseClient();
   const user = await getClaimsUser(supabase);
   if (!user) redirect('/login');
 
-  const perms = await getDeptPermissions(deptKeyOf(user));
+  const perms = await getUserPermissions(user);
   if (!canDeptUseBOM(perms)) redirect('/admin');
 
   const canDecide = canDeptDecideBOM(perms);
@@ -36,7 +35,7 @@ export default async function BomPage() {
             : 'Pick the material, enter its width and running metres, use paper from stock when it’s there, and send Admin a request when it isn’t.'}
         </p>
       </div>
-      <BomTabs canDecide={canDecide} canManageStock={canDeptManagePaperStock(perms)} canSeeTotals={canDeptSeeMoneyTotals(perms)} canSeeRates={canDeptSeeMaterialRates(perms)} />
+      <BomTabs canDecide={canDecide} canManageStock={canDeptManagePaperStock(perms)} canSeeTotals={canDeptSeeMoneyTotals(perms)} canSeeRates={canDeptSeeMaterialRates(perms)} canDeleteBom={canDeptDelete(perms, 'bom')} canDeletePaper={canDeptDelete(perms, 'paper_stock')} />
     </div>
   );
 }

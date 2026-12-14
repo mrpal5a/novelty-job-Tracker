@@ -6,10 +6,9 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getClaimsUser } from '@/lib/supabase/claims';
-import { getDeptPermissions } from '@/lib/constants/departments';
+import { getUserPermissions } from '@/lib/constants/departments';
 import JobDetailClient from '@/components/admin/JobDetailClient';
 import type { Job } from '@/lib/types';
-import { deptKeyOf } from '@/lib/identity';
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -22,7 +21,7 @@ export default async function JobDetailPage({ params }: Props) {
   const user = await getClaimsUser(supabase);
   if (!user) redirect('/login');
 
-  const perms = await getDeptPermissions(deptKeyOf(user));
+  const perms = await getUserPermissions(user);
   if (!perms) redirect('/login');
 
   const { data: job, error } = await supabase

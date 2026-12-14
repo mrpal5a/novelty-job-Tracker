@@ -151,7 +151,7 @@ function buildDieExportColumns(srNoMap: Map<string, number>): CsvColumn<Die>[] {
   ];
 }
 
-export default function DiesManager({ canManage, canManageMaterials = false }: { canManage: boolean; canManageMaterials?: boolean }) {
+export default function DiesManager({ canManage, canDelete = false, canManageMaterials = false, canDeleteMaterials = false }: { canManage: boolean; canDelete?: boolean; canManageMaterials?: boolean; canDeleteMaterials?: boolean }) {
   const [search,      setSearch]      = useState('');
   const [searchField, setSearchField] = useState('all');
   const [nearSize,    setNearSize]    = useState(false);
@@ -261,8 +261,9 @@ export default function DiesManager({ canManage, canManageMaterials = false }: {
 
   return (
     <div className="space-y-3">
-      {/* Toolbar — on a phone: search, then field + sizes, then the buttons. */}
-      <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
+      {/* Toolbar — on a phone: search, then field + sizes, then the buttons.
+          Wider, it wraps rather than squeezing: the search keeps 280px. */}
+      <div className="flex flex-wrap items-center gap-2">
         <select
           value={searchField}
           onChange={(e) => setSearchField(e.target.value)}
@@ -279,7 +280,7 @@ export default function DiesManager({ canManage, canManageMaterials = false }: {
           ))}
         </select>
 
-        <div className="relative order-first basis-full sm:order-none sm:basis-auto sm:flex-1">
+        <div className="relative order-first basis-full sm:order-none sm:flex-[1_1_280px]">
           <Search
             className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--glass-muted)]"
             aria-hidden="true"
@@ -307,7 +308,7 @@ export default function DiesManager({ canManage, canManageMaterials = false }: {
 
         <CsvExportButton rows={dies} columns={exportColumns} filename="dies" />
 
-        {canManageMaterials && <ManageMaterialsButton />}
+        {canManageMaterials && <ManageMaterialsButton canDelete={canDeleteMaterials} />}
 
         {canManage && (
           <Button intent="primary" icon={Plus} onClick={() => setAdding(true)} className="max-sm:ml-auto">
@@ -435,7 +436,7 @@ export default function DiesManager({ canManage, canManageMaterials = false }: {
                         Edit
                       </button>
 
-                      <button
+                      {canDelete && (<button
                         onClick={() =>
                           confirming === die.id ? remove(die) : setConfirming(die.id)
                         }
@@ -458,7 +459,7 @@ export default function DiesManager({ canManage, canManageMaterials = false }: {
                         {busyId === die.id
                           ? 'Deleting…'
                           : confirming === die.id ? 'Confirm' : 'Delete'}
-                      </button>
+                      </button>)}
                     </div>
                   )}
                 </div>
@@ -577,7 +578,7 @@ export default function DiesManager({ canManage, canManageMaterials = false }: {
                                     Cancel
                                   </button>
                                 </div>
-                              ) : (
+                              ) : canDelete && (
                                 <button
                                   onClick={() => setConfirming(die.id)}
                                   aria-label={`Delete the die for ${die.job_name}`}

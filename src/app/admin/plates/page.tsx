@@ -8,9 +8,8 @@
 
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getClaimsUser } from '@/lib/supabase/claims';
-import { getDeptPermissions, canDeptManageDiesPlates, canDeptManageJobSeparation } from '@/lib/constants/departments';
+import { getUserPermissions, canDeptManageDiesPlates, canDeptManageJobSeparation, canDeptDelete } from '@/lib/constants/departments';
 import PlatesManager from '@/components/admin/PlatesManager';
-import { deptKeyOf } from '@/lib/identity';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,7 +21,7 @@ export const metadata = {
 export default async function PlatesPage() {
   const supabase = await createServerSupabaseClient();
   const user = await getClaimsUser(supabase);
-  const perms = await getDeptPermissions(deptKeyOf(user));
+  const perms = await getUserPermissions(user);
 
   return (
     <div className="space-y-4">
@@ -33,7 +32,7 @@ export default async function PlatesPage() {
         </p>
       </div>
 
-      <PlatesManager canManage={canDeptManageDiesPlates(perms)} canManageMaterials={canDeptManageJobSeparation(perms)} />
+      <PlatesManager canManage={canDeptManageDiesPlates(perms)} canDelete={canDeptDelete(perms, 'dies_plates')} canManageMaterials={canDeptManageJobSeparation(perms)} canDeleteMaterials={canDeptDelete(perms, 'job_separation')} />
     </div>
   );
 }

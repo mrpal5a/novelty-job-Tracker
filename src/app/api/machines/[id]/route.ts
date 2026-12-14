@@ -9,6 +9,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { requireDept } from '@/lib/api/machineBoard';
 import { canDeptManageMachineBoard } from '@/lib/constants/departments';
+import { refuseDelete } from '@/lib/api/deleteGate';
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -72,6 +73,8 @@ export async function PATCH(request: NextRequest, { params }: Params) {
 export async function DELETE(_request: NextRequest, { params }: Params) {
   const { id } = await params;
   const auth = await requireDept();
+  const noDelete = await refuseDelete('machine_board', 'delete machines');
+  if (noDelete) return noDelete;
   if ('error' in auth) return auth.error;
   if (!canDeptManageMachineBoard(auth.perms)) {
     return NextResponse.json(

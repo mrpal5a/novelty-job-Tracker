@@ -6,7 +6,7 @@
 import { redirect } from 'next/navigation';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getClaimsUser } from '@/lib/supabase/claims';
-import { getDeptPermissions } from '@/lib/constants/departments';
+import { getUserPermissions } from '@/lib/constants/departments';
 import { getBranding } from '@/lib/branding';
 import BrandingSettingsForm from '@/components/admin/BrandingSettingsForm';
 import PrintingUnitsManager from '@/components/admin/PrintingUnitsManager';
@@ -14,7 +14,6 @@ import OverdueAlertsCard from '@/components/admin/OverdueAlertsCard';
 import ArtworkStorageCard from '@/components/admin/ArtworkStorageCard';
 import AdminSectionNav from '@/components/admin/AdminSectionNav';
 import SettingsToc from '@/components/admin/SettingsToc';
-import { deptKeyOf } from '@/lib/identity';
 
 export const dynamic = 'force-dynamic';
 
@@ -33,7 +32,7 @@ const SECTIONS = [
 export default async function SettingsPage() {
   const supabase = await createServerSupabaseClient();
   const user = await getClaimsUser(supabase);
-  const perms = await getDeptPermissions(deptKeyOf(user));
+  const perms = await getUserPermissions(user);
 
   if (!perms?.isSuperAdmin) {
     redirect('/admin');

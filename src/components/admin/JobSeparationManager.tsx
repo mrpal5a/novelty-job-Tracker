@@ -194,7 +194,7 @@ const JOB_SEPARATION_EXPORT_COLUMNS: CsvColumn<JobSeparation>[] = [
   { header: 'Added',          value: (j) => csvTimestamp(j.created_at) },
 ];
 
-type Props = { canManage: boolean; canMakeCards: boolean; canManageTodo: boolean; canUseMeterCalculator: boolean; canSeeTotal: boolean; canSeePrices: boolean; canSeeDispatched: boolean; canDispatch: boolean; dept: Department | null };
+type Props = { canManage: boolean; canDelete?: boolean; canDeleteTodo?: boolean; canMakeCards: boolean; canManageTodo: boolean; canUseMeterCalculator: boolean; canSeeTotal: boolean; canSeePrices: boolean; canSeeDispatched: boolean; canDispatch: boolean; dept: Department | null };
 
 /** "3,000" over "7,000 left" / "Done" / "+500 over" — what's gone out against the order. */
 function DispatchedFigure({ row }: { row: JobSeparation }) {
@@ -302,7 +302,7 @@ function JobCardLink({ row, withText }: { row: JobSeparation; withText?: boolean
   );
 }
 
-export default function JobSeparationManager({ canManage, canMakeCards, canManageTodo, canUseMeterCalculator, canSeeTotal, canSeePrices, canSeeDispatched, canDispatch, dept }: Props) {
+export default function JobSeparationManager({ canManage, canDelete = false, canDeleteTodo = false, canMakeCards, canManageTodo, canUseMeterCalculator, canSeeTotal, canSeePrices, canSeeDispatched, canDispatch, dept }: Props) {
   // Viewer: no Order Value column, and Qty / Rate shows the qty alone.
   const columns = (canSeeDispatched ? JOB_SEPARATION_COLUMNS : WITHOUT_DISPATCHED)
     .filter((c) => canSeePrices || c !== 'Order Value');
@@ -549,12 +549,16 @@ export default function JobSeparationManager({ canManage, canMakeCards, canManag
 
   return (
     <div className="space-y-3">
-      {canManageTodo && <PrepressTodoPanel />}
+      {canManageTodo && <PrepressTodoPanel canDelete={canDeleteTodo} />}
       {canUseMeterCalculator && <MeterCalculatorPanel />}
 
       {/* Toolbar — on a phone: search; field + party; dates + unit; then the
-          buttons. From sm, one row in the order written. */}
-      <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
+          buttons. From sm, in the order written, wrapping rather than
+          squeezing: the search keeps at least 280px (growing to fill its
+          line) and every control keeps its full size, so on a half-width
+          window the rest moves to a second line instead of crushing the
+          search box to an icon. */}
+      <div className="flex flex-wrap items-center gap-2">
         <select
           value={range}
           onChange={(e) => setRange(e.target.value as DateRangeOption)}
@@ -607,7 +611,7 @@ export default function JobSeparationManager({ canManage, canMakeCards, canManag
           ))}
         </select>
 
-        <div className="relative order-first basis-full sm:order-none sm:basis-auto sm:flex-1">
+        <div className="relative order-first basis-full sm:order-none sm:flex-[1_1_280px]">
           <Search
             className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--glass-muted)]"
             aria-hidden="true"
@@ -902,7 +906,7 @@ export default function JobSeparationManager({ canManage, canMakeCards, canManag
                           </button>
                         ))}
 
-                        <button
+                        {canDelete && (<button
                           onClick={() => startCancel(row)}
                           disabled={busyId === row.id}
                           aria-label={`Cancel the job separation row for ${row.party}`}
@@ -914,7 +918,7 @@ export default function JobSeparationManager({ canManage, canMakeCards, canManag
                         >
                           <Ban className="w-4 h-4" aria-hidden="true" />
                           {busyId === row.id ? 'Cancelling…' : 'Cancel Job'}
-                        </button>
+                        </button>)}
                         </>}
                       </div>
                     )}
@@ -1113,7 +1117,7 @@ export default function JobSeparationManager({ canManage, canMakeCards, canManag
                                 </button>
                               ))}
 
-                              <button
+                              {canDelete && (<button
                                 onClick={() => startCancel(row)}
                                 disabled={busyId === row.id}
                                 aria-label={`Cancel the job separation row for ${row.party}`}
@@ -1125,7 +1129,7 @@ export default function JobSeparationManager({ canManage, canMakeCards, canManag
                                 )}
                               >
                                 <Ban className="w-3.5 h-3.5" aria-hidden="true" />
-                              </button>
+                              </button>)}
                             </RowActions>
                           )}
                         </td>
@@ -1184,7 +1188,7 @@ export default function JobSeparationManager({ canManage, canMakeCards, canManag
 
       {managingParties && (
         <ManageNamesModal title="Parties" subtitle="The master list Job Separation's Party field picks from" icon={Users}
-          url="/api/parties" plural="parties" singular="party" queryKey={PARTIES_KEY} onClose={() => setManagingParties(false)} />
+          url="/api/parties" plural="parties" singular="party" queryKey={PARTIES_KEY} canDelete={canDelete} onClose={() => setManagingParties(false)} />
       )}
 
       {cancellingRow && (

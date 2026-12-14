@@ -9,8 +9,8 @@ import type { Die, FlatbedDie, Plate } from '@/lib/types';
 import { lineOfManual, type BomHint, type CardLine, type JobCardRow, type JobCardSources } from '@/lib/jobCard';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getClaimsUser } from '@/lib/supabase/claims';
-import { getDeptPermissions, canDeptAcceptJobCards, canDeptEditJobCards } from '@/lib/constants/departments';
-import { appMetaOf, deptKeyOf } from '@/lib/identity';
+import { getUserPermissions, canDeptAcceptJobCards, canDeptEditJobCards } from '@/lib/constants/departments';
+import { appMetaOf } from '@/lib/identity';
 import { usernameOf } from '@/lib/username';
 import type { ArtworkRow } from '@/lib/artwork';
 import { isPlaceholderPm } from '@/lib/plateDie';
@@ -21,7 +21,7 @@ import { escapeLike } from '@/lib/search';
 export async function jobCardWriter(need: 'edit' | 'accept' | 'admin' = 'edit', refusal = 'Only Admin can delete a job card'): Promise<{ name: string; username: string } | { denied: NextResponse }> {
   const user = await getClaimsUser(await createServerSupabaseClient());
   if (!user) return { denied: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) };
-  const perms = await getDeptPermissions(deptKeyOf(user));
+  const perms = await getUserPermissions(user);
   if (need === 'accept') {
     if (!canDeptAcceptJobCards(perms)) return { denied: NextResponse.json({ error: 'Your department cannot accept job cards' }, { status: 403 }) };
     return { name: user.email ?? perms!.key, username: usernameOf(appMetaOf(user), user.email) };

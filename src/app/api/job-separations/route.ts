@@ -11,10 +11,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getClaimsUser } from '@/lib/supabase/claims';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { getDeptPermissions, canDeptManageJobSeparation, canDeptSeeDispatchedQty, canDeptSeeMoneyTotals, canDeptSeePrices } from '@/lib/constants/departments';
+import { getUserPermissions, canDeptManageJobSeparation, canDeptSeeDispatchedQty, canDeptSeeMoneyTotals, canDeptSeePrices } from '@/lib/constants/departments';
 import { parseDateRange, rangeOrClause, parseLimit, type DateRange } from '@/lib/jobSeparationQuery';
 import { containsPattern, orContains, onSearchText, searchAsPhrase, searchTerms } from '@/lib/search';
-import { deptKeyOf } from '@/lib/identity';
 import { allPages, chunks } from '@/lib/api/allPages';
 import { dispatchedPerLine } from '@/lib/api/dispatchedPerLine';
 import { isIsoDate } from '@/lib/jobViews';
@@ -148,7 +147,7 @@ export async function GET(request: NextRequest) {
   }
 
   // Dispatched figures and money totals are Admin-granted features.
-  const perms = await getDeptPermissions(deptKeyOf(user));
+  const perms = await getUserPermissions(user);
 
   // limit + 1 rows, to know whether more exist. PostgREST hands back at most
   // 1000 rows a request, so past that it is read in slices — one request used
@@ -240,7 +239,7 @@ export async function POST(request: NextRequest) {
   const user = await getClaimsUser(supabase);
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-  const perms = await getDeptPermissions(deptKeyOf(user));
+  const perms = await getUserPermissions(user);
   if (!perms) return NextResponse.json({ error: 'Invalid department' }, { status: 403 });
 
   if (!canDeptManageJobSeparation(perms)) {

@@ -9,9 +9,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getClaimsUser } from '@/lib/supabase/claims';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { getDeptPermissions, canDeptManageCylinders } from '@/lib/constants/departments';
+import { getUserPermissions, canDeptManageCylinders } from '@/lib/constants/departments';
 import { parseCylinder } from '@/lib/cylinders';
-import { deptKeyOf } from '@/lib/identity';
+import { refuseDelete } from '@/lib/api/deleteGate';
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -19,7 +19,7 @@ async function allowed() {
   const supabase = await createServerSupabaseClient();
   const user = await getClaimsUser(supabase);
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  const perms = await getDeptPermissions(deptKeyOf(user));
+  const perms = await getUserPermissions(user);
   if (!canDeptManageCylinders(perms)) {
     return NextResponse.json({ error: 'Your department cannot change cylinders' }, { status: 403 });
   }
@@ -59,6 +59,8 @@ export async function DELETE(_request: NextRequest, { params }: Params) {
   const { id } = await params;
   const denied = await allowed();
   if (denied) return denied;
+  const noDelete = await refuseDelete('cylinders', 'delete cylinders');
+  if (noDelete) return noDelete;
 
   const { error } = await createAdminClient().from('cylinders').delete().eq('id', id);
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });

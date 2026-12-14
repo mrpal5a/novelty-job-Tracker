@@ -13,10 +13,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getClaimsUser } from '@/lib/supabase/claims';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { getDeptPermissions, canDeptUseBOM, canDeptSeeMaterialRates } from '@/lib/constants/departments';
+import { getUserPermissions, canDeptUseBOM, canDeptSeeMaterialRates } from '@/lib/constants/departments';
 import { materialExpense, withoutRates } from '@/lib/bom';
 import type { BomCosting } from '@/lib/types';
-import { deptKeyOf } from '@/lib/identity';
 
 type Params = { params: Promise<{ jobSeparationId: string }> };
 
@@ -41,7 +40,7 @@ export async function PUT(request: NextRequest, { params }: Params) {
   const user = await getClaimsUser(supabase);
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-  const perms = await getDeptPermissions(deptKeyOf(user));
+  const perms = await getUserPermissions(user);
   if (!perms || !canDeptUseBOM(perms)) {
     return NextResponse.json({ error: 'Bill of Material access required' }, { status: 403 });
   }

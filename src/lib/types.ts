@@ -25,6 +25,8 @@ export interface Member {
   department: Department | null;
   created_at: string;
   last_sign_in_at: string | null;
+  /** How many permission exceptions this person has (121); Admin callers only. */
+  exceptions?: number;
 }
 
 // ── jobs ─────────────────────────────────────────────────────

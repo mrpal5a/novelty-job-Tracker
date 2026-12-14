@@ -38,7 +38,7 @@ const VIEWS: { key: View; label: string }[] = [
   { key: 'over', label: 'Over the order' }, { key: 'removed', label: 'Removed' },
 ];
 
-export default function DispatchHistory() {
+export default function DispatchHistory({ canDelete = false }: { canDelete?: boolean }) {
   const [rows, setRows]       = useState<DispatchHistoryRow[] | null>(null);
   const [error, setError]     = useState<string | null>(null);
   const [view, setView]       = useState<View>('all');
@@ -159,7 +159,7 @@ export default function DispatchHistory() {
                 </tr>
               </thead>
               <tbody>
-                {list.slice(0, shown).map((r) => <Row key={r.id} r={r} busy={busyId === r.id} onConfirm={confirm} onRemove={setRemoving} onLink={setLinking} />)}
+                {list.slice(0, shown).map((r) => <Row key={r.id} r={r} busy={busyId === r.id} onConfirm={confirm} onRemove={canDelete ? setRemoving : undefined} onLink={setLinking} />)}
               </tbody>
             </table>
           </div>
@@ -178,7 +178,7 @@ export default function DispatchHistory() {
 
 function Row({ r, busy, onConfirm, onRemove, onLink }: {
   r: DispatchHistoryRow; busy: boolean;
-  onConfirm: (r: DispatchHistoryRow) => void; onRemove: (r: DispatchHistoryRow) => void; onLink: (r: DispatchHistoryRow) => void;
+  onConfirm: (r: DispatchHistoryRow) => void; onRemove?: (r: DispatchHistoryRow) => void; onLink: (r: DispatchHistoryRow) => void;
 }) {
   const gone = !!r.removed_at;
   const state = gone ? { dot: 'bg-brand-muted', name: 'Removed' }
@@ -248,7 +248,7 @@ function Row({ r, busy, onConfirm, onRemove, onLink }: {
             <Link2 className="h-4 w-4" aria-hidden="true" /> Link to line
           </button>
         ))}
-        {!gone && (
+        {!gone && onRemove && (
           <button type="button" onClick={() => onRemove(r)} disabled={busy} aria-label={`Remove entry for ${r.po_number}`}
             className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-brand-muted transition-colors hover:bg-red-50 hover:text-red-600 disabled:opacity-40">
             <Trash2 className="h-4 w-4" aria-hidden="true" />

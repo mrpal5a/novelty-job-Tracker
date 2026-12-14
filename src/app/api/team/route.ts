@@ -14,7 +14,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getClaimsUser } from '@/lib/supabase/claims';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { getDeptPermissions, canDeptManageTeam } from '@/lib/constants/departments';
+import { getUserPermissions, getDeptPermissions, canDeptManageTeam } from '@/lib/constants/departments';
 import { usernameOf, suggestUsername, freeUsername } from '@/lib/username';
 import { checkUsername, loadDirectory } from '@/lib/teamDirectory';
 import { deptKeyOf, appMetaOf } from '@/lib/identity';
@@ -28,7 +28,7 @@ async function denyUnlessAdmin(): Promise<NextResponse | null> {
   const user = await getClaimsUser(supabase);
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-  const perms = await getDeptPermissions(deptKeyOf(user));
+  const perms = await getUserPermissions(user);
   if (!canDeptManageTeam(perms)) {
     return NextResponse.json({ error: 'Only Admin can manage the team' }, { status: 403 });
   }
@@ -44,6 +44,15 @@ export async function GET() {
   const { data, error } = await admin.auth.admin.listUsers({ perPage: 200 });
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
+  // How many exceptions each person has (migration 121): Admin only, for the
+  // Permissions page's list. Not having it just hides the counts.
+  const caller = await getUserPermissions(await getClaimsUser(await createServerSupabaseClient()));
+  const exceptions: Record<string, number> = {};
+  if (caller?.isSuperAdmin) {
+    const { data: rows } = await admin.from('user_permission_overrides').select('user_id');
+    for (const r of rows ?? []) exceptions[r.user_id] = (exceptions[r.user_id] ?? 0) + 1;
+  }
+
   const members = (await Promise.all(
     data.users.map(async (u) => {
       const memberPerms = await getDeptPermissions(deptKeyOf(u));
@@ -54,6 +63,7 @@ export async function GET() {
         department:      memberPerms?.key ?? null,
         created_at:      u.created_at,
         last_sign_in_at: u.last_sign_in_at ?? null,
+        exceptions:      exceptions[u.id] ?? 0,
       };
     })
   )).sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());

@@ -21,10 +21,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getClaimsUser } from '@/lib/supabase/claims';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { getDeptPermissions, canDeptManagePrepressTodo } from '@/lib/constants/departments';
+import { getUserPermissions, canDeptManagePrepressTodo, canDeptDelete } from '@/lib/constants/departments';
 import { toCsv, csvTimestamp, istDateStamp, type CsvColumn } from '@/lib/export/csv';
 import type { PrepressTodoLog } from '@/lib/types';
-import { deptKeyOf } from '@/lib/identity';
 import { orContains } from '@/lib/search';
 
 const ACTION_LABELS: Record<PrepressTodoLog['action'], string> = {
@@ -49,7 +48,7 @@ export async function POST(request: NextRequest) {
   const user = await getClaimsUser(supabase);
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-  const perms = await getDeptPermissions(deptKeyOf(user));
+  const perms = await getUserPermissions(user);
   if (!perms) return NextResponse.json({ error: 'Invalid department' }, { status: 403 });
 
   if (!canDeptManagePrepressTodo(perms)) {
@@ -62,6 +61,9 @@ export async function POST(request: NextRequest) {
   const body  = await request.json().catch(() => ({}));
   const q     = typeof body.q === 'string' ? body.q.trim() : '';
   const clear = body.clear === true;
+  if (clear && !canDeptDelete(perms, 'prepress_todo')) {
+    return NextResponse.json({ error: 'You don’t have permission to clear the Todo log' }, { status: 403 });
+  }
 
   let query = supabase
     .from('prepress_todo_logs')

@@ -49,7 +49,7 @@ const iconBtnCls = cn(
   'hover:bg-brand-bg hover:text-brand-ink transition-colors disabled:opacity-50',
 );
 
-export default function PrepressTodoPanel() {
+export default function PrepressTodoPanel({ canDelete = false }: { canDelete?: boolean }) {
   const [open,    setOpen]    = useState(false);
   const { resizable, style: resizeStyle, startResize } = useResizablePanel({
     id: 'prepress-todo',
@@ -511,7 +511,7 @@ export default function PrepressTodoPanel() {
             >
               Confirm
             </button>
-          ) : (
+          ) : canDelete && (
             <button
               type="button"
               onClick={() => setConfirming(t.id)}
@@ -750,7 +750,7 @@ export default function PrepressTodoPanel() {
                       <Download className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                       Download only
                     </button>
-                    <button
+                    {canDelete && (<button
                       type="button"
                       role="menuitem"
                       onClick={() => exportLogs(true)}
@@ -759,7 +759,7 @@ export default function PrepressTodoPanel() {
                     >
                       <Trash2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                       Download &amp; clear
-                    </button>
+                    </button>)}
                   </div></Exiting>
                 )}
               </div>

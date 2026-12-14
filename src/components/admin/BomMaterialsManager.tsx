@@ -54,9 +54,9 @@ function draftFrom(material: BomMaterial): Draft {
   };
 }
 
-type Props = { canManage: boolean };
+type Props = { canManage: boolean; canDelete?: boolean };
 
-export default function BomMaterialsManager({ canManage }: Props) {
+export default function BomMaterialsManager({ canManage, canDelete = false }: Props) {
   // The table scrolls, not the page — see useFitToViewport.
   const fitRef = useFitToViewport<HTMLDivElement>();
   const queryClient = useQueryClient();
@@ -336,7 +336,7 @@ export default function BomMaterialsManager({ canManage }: Props) {
                                           onClick={() => patch(m, { is_active: true }, `${m.name} restored`)}
                                           aria-label={`Restore ${m.name}`} title="Restore to the dropdown" />
                                 )}
-                                {!(m.used_by ?? 0) && (
+                                {canDelete && !(m.used_by ?? 0) && (
                                   <Button intent="danger" size="sm" icon={Trash2} disabled={busy}
                                           onClick={() => setConfirmDeleteId(m.id)}
                                           aria-label={`Delete ${m.name}`} title="Delete — no job is costed with it" />

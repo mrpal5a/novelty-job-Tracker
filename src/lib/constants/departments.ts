@@ -11,8 +11,9 @@
 // ============================================================
 
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { Stage } from './stages';
-import type { RunStage } from './runStages';
+import { STAGES, type Stage } from './stages';
+import { RUN_STAGES, type RunStage } from './runStages';
+import { AREAS, FEATURES, type AreaKey } from './features';
 import type { PrintingMethod } from '../types';
 
 export type Department = string;
@@ -44,6 +45,7 @@ let cache: { byKey: Map<string, DeptPermissions>; expiresAt: number } | null = n
 
 export async function invalidateDeptCache(): Promise<void> {
   cache = null;
+  overridesCache.clear();
   const [{ revalidateTag }, { DEPT_TAG }] = await Promise.all([import('next/cache'), import('@/lib/supabase/cached')]);
   revalidateTag(DEPT_TAG);
 }
@@ -141,8 +143,157 @@ export async function getDeptPermissions(rawDept: unknown, supabase?: SupabaseCl
   return byKey.get(rawDept) ?? null;
 }
 
+// ── Per-person exceptions (migration 121) ────────────────────────
+// A person's access = their department's + their allows − their denies.
+// A super-admin department is never narrowed (nobody can lock out the
+// people who manage access), and an allow never lifts a read-only
+// department. team_manage can't be overridden at all: the database refuses
+// it, so handing out exceptions stays with super-admin departments.
+
+export type PermissionKind = 'feature' | 'stage' | 'run_stage';
+export type PermissionOverride = { kind: PermissionKind; key: string; effect: 'allow' | 'deny' };
+
+/**
+ * The department's permissions with one person's exceptions applied. Always
+ * a NEW object: the department object is cached and shared by everyone in
+ * that department, so it must never be changed in place.
+ */
+export function applyOverrides(perms: DeptPermissions | null, overrides: readonly PermissionOverride[]): DeptPermissions | null {
+  if (!perms || perms.isSuperAdmin || overrides.length === 0) return perms;
+  const apply = <T extends string>(kind: PermissionKind, base: readonly T[]): T[] => {
+    const set = new Set<string>(base);
+    for (const o of overrides) {
+      if (o.kind !== kind) continue;
+      if (o.effect === 'deny') set.delete(o.key);
+      else if (!perms.isReadOnly) set.add(o.key);
+    }
+    return Array.from(set) as T[];
+  };
+  // "All stages" never reads the stage list, so a stage deny turns it off
+  // and spells the list out: every stage but the denied ones.
+  const stageDenied = overrides.some((o) => o.kind === 'stage' && o.effect === 'deny');
+  const allStages = perms.allStages && !stageDenied;
+  return {
+    ...perms,
+    allStages,
+    features:  apply('feature', perms.features),
+    stages:    apply('stage', perms.allStages && stageDenied ? STAGES : perms.stages),
+    runStages: apply('run_stage', perms.runStages),
+  };
+}
+
+// Seeing is implied by managing (canDeptViewStock, canDeptSeeDispatchedQty,
+// canDeptSeeMaterialRates…) and deleting needs editing, so a denied "see"
+// denies "manage", and a denied "manage" denies "delete" (followed through).
+const DENY_ALSO: Record<string, string[]> = { dispatch_qty_view: ['dispatch_qty_edit'], bom_rates_view: ['bom_decide'] };
+for (const a of AREAS) {
+  if (a.view) DENY_ALSO[a.view] = [...(DENY_ALSO[a.view] ?? []), a.edit];
+  DENY_ALSO[a.edit] = [...(DENY_ALSO[a.edit] ?? []), a.del];
+}
+
+/**
+ * A requested set of exceptions, checked: known permissions only, never
+ * team_manage, one per permission, no allows for a read-only department,
+ * and a denied "see" takes its "manage" with it. Returns the rows to keep
+ * or the reason they can't be saved.
+ */
+export function cleanOverrides(input: unknown, target: { isReadOnly: boolean }): { rows: PermissionOverride[] } | { error: string } {
+  if (!Array.isArray(input)) return { error: 'overrides must be a list' };
+  const known: Record<PermissionKind, readonly string[]> = {
+    feature: FEATURES.map((f) => f.key).filter((k) => k !== 'team_manage'),
+    stage: STAGES,
+    run_stage: RUN_STAGES,
+  };
+  const byKey = new Map<string, PermissionOverride>();
+  for (const o of input as Partial<PermissionOverride>[]) {
+    const { kind, key, effect } = o ?? {};
+    if (!kind || !(kind in known) || typeof key !== 'string' || !known[kind].includes(key) || (effect !== 'allow' && effect !== 'deny')) {
+      return { error: `Unknown permission: ${String(kind)} ${String(key)}` };
+    }
+    if (effect === 'allow' && target.isReadOnly) return { error: 'A read-only department can only have permissions taken away' };
+    byKey.set(`${kind}:${key}`, { kind, key, effect });
+  }
+  const denied = Array.from(byKey.values()).filter((o) => o.kind === 'feature' && o.effect === 'deny').map((o) => o.key);
+  while (denied.length) {
+    for (const key of DENY_ALSO[denied.pop()!] ?? []) {
+      if (byKey.get(`feature:${key}`)?.effect === 'deny') continue;
+      byKey.set(`feature:${key}`, { kind: 'feature', key, effect: 'deny' });
+      denied.push(key);
+    }
+  }
+  return { rows: Array.from(byKey.values()) };
+}
+
+// Each person's exceptions, kept a minute in this instance (as the
+// department cache) and 5 minutes in the shared Data Cache. Saving them
+// clears both for that person; other instances catch up within a minute.
+const OVERRIDES_TTL_MS = 60_000;
+const overridesCache = new Map<string, { rows: PermissionOverride[]; expiresAt: number }>();
+
+/** Drop one person's cached exceptions (everyone's with no id). */
+export function forgetOverrides(userId?: string): void {
+  if (userId) overridesCache.delete(userId); else overridesCache.clear();
+}
+
+async function readOverrides(userId: string, supabase?: SupabaseClient): Promise<PermissionOverride[]> {
+  const hit = overridesCache.get(userId);
+  if (hit && hit.expiresAt > Date.now()) return hit.rows;
+  // Server-only modules imported here: this file also reaches client bundles.
+  const [{ createServerSupabaseClient }, cached] = await Promise.all([
+    import('@/lib/supabase/server'), import('@/lib/supabase/cached'),
+  ]);
+  const client = supabase ?? await createServerSupabaseClient();
+  const { data: { session } } = await client.auth.getSession();
+  if (!session?.access_token) throw new Error('Permission exceptions need a signed-in user');
+  const asUser = cached.userClient(session.access_token);
+  const rows = await cached.cachedLookup(['perm-overrides', userId], [cached.userTag(userId)], async () => {
+    const { data, error } = await asUser
+      .from('user_permission_overrides')
+      .select('kind, key, effect')
+      .eq('user_id', userId); // a super admin may read everyone's: only this person's
+    // No table yet (code shipped before migration 121) = nobody has exceptions.
+    if (error?.code === 'PGRST205' || error?.code === '42P01') return [];
+    if (error) throw error; // never cache a failed read
+    return (data ?? []) as PermissionOverride[];
+  });
+  if (overridesCache.size > 1000) overridesCache.clear();
+  overridesCache.set(userId, { rows, expiresAt: Date.now() + OVERRIDES_TTL_MS });
+  return rows;
+}
+
+/**
+ * The signed-in person's own permissions: their department's, with their
+ * exceptions applied. Use this for "may I…?" checks. getDeptPermissions
+ * stays for questions about a department (or someone else's department).
+ * If the exceptions can't be read, the person gets no permissions for that
+ * request (as when the department can't be read) — never their department's
+ * access with a deny quietly dropped.
+ */
+export async function getUserPermissions(
+  user: { id: string; app_metadata?: Record<string, unknown> | null } | null | undefined,
+  supabase?: SupabaseClient,
+): Promise<DeptPermissions | null> {
+  const dept = user?.app_metadata?.department;
+  const perms = await getDeptPermissions(dept, supabase);
+  if (!user || !perms || perms.isSuperAdmin) return perms;
+  try {
+    return applyOverrides(perms, await readOverrides(user.id, supabase));
+  } catch (error) {
+    console.error('[departments] permission exceptions read failed:', error);
+    return null;
+  }
+}
+
 function hasFeature(perms: DeptPermissions | null, featureKey: string): boolean {
   return perms !== null && (perms.isSuperAdmin || perms.features.includes(featureKey));
+}
+
+/** Who may delete in an area (migration 122): its delete permission, and
+ *  its edit permission too — "edit + delete" is the top level, never delete
+ *  alone. Job Separation's "delete" is cancelling a line. */
+export function canDeptDelete(perms: DeptPermissions | null, area: AreaKey): boolean {
+  const a = AREAS.find((x) => x.key === area);
+  return !!a && hasFeature(perms, a.del) && hasFeature(perms, a.edit);
 }
 
 /** Who may set a job's printing method / unit. */
@@ -234,6 +385,11 @@ export function canDeptManagePrepressTodo(perms: DeptPermissions | null): boolea
 /** Who may open Register (the customer follow-up CRM) at all — read and write. */
 export function canDeptManageRegister(perms: DeptPermissions | null): boolean {
   return hasFeature(perms, 'register_manage');
+}
+
+/** Who may open the Register without changing it (migration 122). */
+export function canDeptViewRegister(perms: DeptPermissions | null): boolean {
+  return hasFeature(perms, 'register_view') || canDeptManageRegister(perms);
 }
 
 /** Who may open the Bill of Material section at all — read and write. */
@@ -366,6 +522,11 @@ export function canDeptSeeMaterialRates(perms: DeptPermissions | null): boolean 
  *  Prepress and QC (seeded in migration 055), plus the super-admin
  *  department. Deleting a card is separate and stricter — super admin only,
  *  matching the source app where delete was admin-only. */
+/** Who may add and edit printing units (migration 122; Admin only before). */
+export function canDeptEditPrintingUnits(perms: DeptPermissions | null): boolean {
+  return hasFeature(perms, 'printing_units_edit');
+}
+
 export function canDeptManageShadeCards(perms: DeptPermissions | null): boolean {
   return hasFeature(perms, 'shade_card_manage');
 }

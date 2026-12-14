@@ -8,9 +8,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getClaimsUser } from '@/lib/supabase/claims';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { getDeptPermissions } from '@/lib/constants/departments';
+import { getUserPermissions, canDeptEditPrintingUnits } from '@/lib/constants/departments';
 import { PRINTING_METHODS, type PrintingMethod } from '@/lib/types';
-import { deptKeyOf } from '@/lib/identity';
 
 // ── GET ───────────────────────────────────────────────────────
 export async function GET(request: NextRequest) {
@@ -52,12 +51,12 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  // Units define how the floor is organised — Admin only, matching the
-  // delete-job restriction already enforced in JobRow/JobCard.
-  const perms = await getDeptPermissions(deptKeyOf(user));
-  if (!perms?.isSuperAdmin) {
+  // Units define how the floor is organised: printing_units_edit (Admin
+  // only until migration 122 made it a permission).
+  const perms = await getUserPermissions(user);
+  if (!canDeptEditPrintingUnits(perms)) {
     return NextResponse.json(
-      { error: 'Only Admin can create printing units' },
+      { error: 'You don’t have permission to add printing units' },
       { status: 403 },
     );
   }

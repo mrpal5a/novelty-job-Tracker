@@ -56,7 +56,8 @@ type Can = {
   canManage: boolean;      // job_card_edit: make, issue, reopen
   canEditPlates: boolean;  // dies_plates_edit: colours, gap and die link go to the plate
   canAccept: boolean;      // job_card_accept: Production
-  canDelete: boolean;      // Admin: also cancels an acceptance
+  canDelete: boolean;      // job_card_delete (migration 122)
+  canUnaccept: boolean;    // Admin: cancels an acceptance
 };
 
 /** `lineId`: the line's cards. `cardId`: one card, from the Job Cards page;
@@ -135,7 +136,7 @@ export default function JobCardForm({ lineId, cardId, ...can }: { lineId?: strin
   );
 }
 
-function CardEditor({ canManage, canEditPlates, canAccept, canDelete, sources, card, isExtra, isNew, onSaved, onArtwork, onTyped }: Can & {
+function CardEditor({ canManage, canEditPlates, canAccept, canDelete, canUnaccept, sources, card, isExtra, isNew, onSaved, onArtwork, onTyped }: Can & {
   isNew: boolean; onTyped: (t: { pm?: string; plate?: string }) => void; // a manual card: not saved yet; its PM code or plate changed
   sources: JobCardSources; card: JobCardRow | undefined; isExtra: boolean; onSaved: (id: string | null) => Promise<void>;
   onArtwork: () => Promise<unknown>; // reloads the records; what's typed stays
@@ -278,7 +279,7 @@ function CardEditor({ canManage, canEditPlates, canAccept, canDelete, sources, c
           {issued ? (
             <>
               {canManage && !card!.accepted_at && <Button onClick={() => setConfirm('reopen')} disabled={!!busy}>Reopen</Button>}
-              {canDelete && card!.accepted_at && <Button onClick={() => setConfirm('unaccept')} disabled={!!busy}>Cancel acceptance</Button>}
+              {canUnaccept && card!.accepted_at && <Button onClick={() => setConfirm('unaccept')} disabled={!!busy}>Cancel acceptance</Button>}
               {toAccept && <Button icon={MessageSquareWarning} onClick={() => setConfirm('ask')} disabled={!!busy}>{card!.edit_request ? 'Change note' : 'Suggest edit'}</Button>}
               {toAccept && <Button intent="primary" icon={Check} onClick={() => setConfirm('accept')} disabled={!!busy}>Accept</Button>}
               <Button intent={toAccept ? undefined : 'primary'} icon={Printer} onClick={async () => { if (await artworkReady(issued)) window.print(); else setConfirm('print'); }} disabled={!!busy}>Print</Button>

@@ -23,10 +23,9 @@ import { NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getClaimsUser } from '@/lib/supabase/claims';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { getDeptPermissions } from '@/lib/constants/departments';
+import { getUserPermissions } from '@/lib/constants/departments';
 import { istToday } from '@/lib/jobViews';
 import { allPages } from '@/lib/api/allPages';
-import { deptKeyOf } from '@/lib/identity';
 import type { SepRow, ShadeCard } from '@/lib/reports';
 import type { DispatchEntry } from '@/lib/dispatchLedger';
 import { OVERLAP_MS, type MonthPrint, type Fetched } from '@/lib/reportSync';
@@ -38,7 +37,7 @@ export async function GET(req: Request) {
   const user = await getClaimsUser(supabase);
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-  const perms = await getDeptPermissions(deptKeyOf(user));
+  const perms = await getUserPermissions(user);
   if (!perms?.isSuperAdmin) {
     return NextResponse.json({ error: 'Only Admin can see reports' }, { status: 403 });
   }

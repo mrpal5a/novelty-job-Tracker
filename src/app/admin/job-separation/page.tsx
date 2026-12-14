@@ -9,9 +9,8 @@
 
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getClaimsUser } from '@/lib/supabase/claims';
-import { getDeptPermissions, canDeptEditJobCards, canDeptManageJobSeparation, canDeptManagePrepressTodo, canDeptUseMeterCalculator, canDeptSeeMoneyTotals, canDeptSeePrices, canDeptSeeDispatchedQty, canDeptRecordDispatchedQty } from '@/lib/constants/departments';
+import { getUserPermissions, canDeptEditJobCards, canDeptManageJobSeparation, canDeptManagePrepressTodo, canDeptUseMeterCalculator, canDeptSeeMoneyTotals, canDeptSeePrices, canDeptSeeDispatchedQty, canDeptRecordDispatchedQty, canDeptDelete } from '@/lib/constants/departments';
 import JobSeparationManager from '@/components/admin/JobSeparationManager';
-import { deptKeyOf } from '@/lib/identity';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,7 +22,7 @@ export const metadata = {
 export default async function JobSeparationPage() {
   const supabase = await createServerSupabaseClient();
   const user = await getClaimsUser(supabase);
-  const perms = await getDeptPermissions(deptKeyOf(user));
+  const perms = await getUserPermissions(user);
 
   return (
     <div className="space-y-4">
@@ -37,6 +36,8 @@ export default async function JobSeparationPage() {
 
       <JobSeparationManager
         canManage={canDeptManageJobSeparation(perms)}
+        canDelete={canDeptDelete(perms, 'job_separation')}
+        canDeleteTodo={canDeptDelete(perms, 'prepress_todo')}
         canMakeCards={canDeptEditJobCards(perms)}
         canManageTodo={canDeptManagePrepressTodo(perms)}
         canUseMeterCalculator={canDeptUseMeterCalculator(perms)}

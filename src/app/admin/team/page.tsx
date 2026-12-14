@@ -7,10 +7,9 @@
 import { redirect } from 'next/navigation';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getClaimsUser } from '@/lib/supabase/claims';
-import { getDeptPermissions, canDeptManageTeam } from '@/lib/constants/departments';
+import { getUserPermissions, canDeptManageTeam } from '@/lib/constants/departments';
 import TeamManager from '@/components/admin/TeamManager';
 import AdminSectionNav from '@/components/admin/AdminSectionNav';
-import { deptKeyOf } from '@/lib/identity';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,7 +21,7 @@ export const metadata = {
 export default async function TeamPage() {
   const supabase = await createServerSupabaseClient();
   const user = await getClaimsUser(supabase);
-  const perms = await getDeptPermissions(deptKeyOf(user));
+  const perms = await getUserPermissions(user);
 
   if (!canDeptManageTeam(perms)) {
     redirect('/admin');
@@ -38,7 +37,7 @@ export default async function TeamPage() {
         </p>
       </div>
 
-      <TeamManager currentUserId={user!.id} />
+      <TeamManager currentUserId={user!.id} canSetPermissions={!!perms?.isSuperAdmin} />
     </div>
   );
 }

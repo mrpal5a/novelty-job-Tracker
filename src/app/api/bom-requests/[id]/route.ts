@@ -14,10 +14,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getClaimsUser } from '@/lib/supabase/claims';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { getDeptPermissions, canDeptUseBOM, canDeptDecideBOM, canDeptSeeMaterialRates } from '@/lib/constants/departments';
+import { getUserPermissions, canDeptUseBOM, canDeptDecideBOM, canDeptSeeMaterialRates } from '@/lib/constants/departments';
 import { withoutRates, BOM_JOB_SUMMARY_SELECT } from '@/lib/bom';
 import type { BomRequestStatus } from '@/lib/types';
-import { deptKeyOf } from '@/lib/identity';
+import { refuseDelete } from '@/lib/api/deleteGate';
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -42,7 +42,7 @@ async function requireBomAccess() {
     return { error: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) } as const;
   }
 
-  const perms = await getDeptPermissions(deptKeyOf(user));
+  const perms = await getUserPermissions(user);
   if (!canDeptUseBOM(perms)) {
     return {
       error: NextResponse.json({ error: 'Bill of Material access required' }, { status: 403 }),
@@ -131,6 +131,8 @@ export async function DELETE(_request: NextRequest, { params }: Params) {
 
   const gate = await requireBomAccess();
   if ('error' in gate) return gate.error;
+  const noDelete = await refuseDelete('bom', 'delete material requests');
+  if (noDelete) return noDelete;
 
   if (!canDeptDecideBOM(gate.perms)) {
     return NextResponse.json(

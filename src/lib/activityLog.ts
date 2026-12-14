@@ -52,6 +52,7 @@ export const ACTIVITY_SECTIONS: { key: string; label: string; tables: Record<str
     departments: 'department', department_feature_permissions: 'department permission',
     department_stage_permissions: 'department stage permission',
     department_run_stage_permissions: 'department run permission', company_settings: 'company settings',
+    user_permission_overrides: 'person permission',
   } },
 ];
 

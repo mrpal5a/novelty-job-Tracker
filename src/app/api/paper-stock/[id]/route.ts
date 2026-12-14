@@ -14,6 +14,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { requirePaperStock, text, rpcError } from '@/lib/api/paperStockGate';
+import { refuseDelete } from '@/lib/api/deleteGate';
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -58,6 +59,8 @@ export async function DELETE(_request: NextRequest, { params }: Params) {
   const { id } = await params;
   const gate = await requirePaperStock('manage');
   if ('error' in gate) return gate.error;
+  const noDelete = await refuseDelete('paper_stock', 'delete paper rolls');
+  if (noDelete) return noDelete;
 
   const admin = createAdminClient();
 

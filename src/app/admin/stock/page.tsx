@@ -10,9 +10,8 @@
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getClaimsUser } from '@/lib/supabase/claims';
 import { redirect } from 'next/navigation';
-import { getDeptPermissions, canDeptManageStock, canDeptViewStock } from '@/lib/constants/departments';
+import { getUserPermissions, canDeptManageStock, canDeptViewStock, canDeptDelete } from '@/lib/constants/departments';
 import LabelStockManager from '@/components/admin/LabelStockManager';
-import { deptKeyOf } from '@/lib/identity';
 
 export const dynamic = 'force-dynamic';
 
@@ -26,7 +25,7 @@ export default async function LabelStockPage() {
   const user = await getClaimsUser(supabase);
   if (!user) redirect('/login');
 
-  const perms = await getDeptPermissions(deptKeyOf(user));
+  const perms = await getUserPermissions(user);
   if (!canDeptViewStock(perms)) redirect('/admin');
 
   return (
@@ -42,6 +41,7 @@ export default async function LabelStockPage() {
 
       <LabelStockManager
         canManage={canDeptManageStock(perms)}
+        canDelete={canDeptDelete(perms, 'stock')}
         canClearHistory={Boolean(perms?.isSuperAdmin)}
       />
     </div>

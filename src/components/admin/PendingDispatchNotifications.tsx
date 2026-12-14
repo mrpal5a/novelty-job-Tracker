@@ -38,7 +38,7 @@ type Preview = { to: string[]; subject: string; html: string };
 const ghostBtn = 'inline-flex min-h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-[10px] border border-brand-border bg-white px-3.5 text-sm font-medium text-brand-ink transition-colors hover:bg-brand-surface-alt disabled:opacity-40';
 const fieldCls = 'h-11 rounded-[10px] border border-brand-border bg-white px-3 font-mono text-sm uppercase text-brand-ink focus:border-brand-primary focus:outline-none focus:shadow-[0_0_0_4px_rgba(16,85,63,0.14)]';
 
-export default function PendingDispatchNotifications() {
+export default function PendingDispatchNotifications({ canDelete = false }: { canDelete?: boolean }) {
   const [groups,  setGroups]  = useState<PendingDispatchGroup[]>([]);
   const [loading, setLoading] = useState(true);
   const [sendingKey, setSendingKey] = useState<string | null>(null);
@@ -303,7 +303,7 @@ export default function PendingDispatchNotifications() {
               }}
               onSendParty={() => sendFor(group.party, 'party')}
               onEdit={(item) => setModalItem(item)}
-              onRemove={removeItem}
+              onRemove={canDelete ? removeItem : undefined}
               onSaved={load}
             />
           )}
@@ -320,7 +320,7 @@ function PartyPane({ group, sendingKey, deletingId, onSendTeam, onSendParty, onE
   onSendTeam:  (itemIds?: string[]) => void;
   onSendParty: () => void;
   onEdit:      (item: PendingDispatchNotification) => void;
-  onRemove:    (item: PendingDispatchNotification) => void;
+  onRemove?:   (item: PendingDispatchNotification) => void;
   onSaved:     () => void;
 }) {
   const first = parseDispatchRemark(group.items[0]?.remark);
@@ -448,9 +448,9 @@ function PartyPane({ group, sendingKey, deletingId, onSendTeam, onSendParty, onE
               <button onClick={() => onEdit(item)} aria-label={`Edit entry for ${item.po_number}`} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-brand-muted transition-colors hover:bg-brand-surface-alt hover:text-brand-ink">
                 <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
-              <button onClick={() => onRemove(item)} disabled={deletingId === item.id} aria-label={`Remove entry for ${item.po_number}`} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-brand-muted transition-colors hover:bg-red-50 hover:text-red-600 disabled:opacity-40">
+              {onRemove && (<button onClick={() => onRemove?.(item)} disabled={deletingId === item.id} aria-label={`Remove entry for ${item.po_number}`} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-brand-muted transition-colors hover:bg-red-50 hover:text-red-600 disabled:opacity-40">
                 <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
+              </button>)}
             </span>
           </li>
         ))}

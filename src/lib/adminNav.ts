@@ -13,13 +13,13 @@
 import type { LucideIcon } from 'lucide-react';
 import {
   BarChart3, Building2, ClipboardList, Contact, Cpu, Cylinder, Disc, History, LayoutDashboard, Package,
-  Palette, Printer, Scissors, Settings, SplitSquareHorizontal, Truck, Users,
+  Palette, Printer, Scissors, Settings, SplitSquareHorizontal, Truck, UserCog, Users,
 } from 'lucide-react';
 import {
   canDeptUseBOM,
   canDeptManageDispatchNotifications,
   canDeptManagePartyContacts,
-  canDeptManageRegister,
+  canDeptViewRegister,
   canDeptManageTeam,
   canDeptManageNotificationRecipients,
   canDeptViewStock,
@@ -123,7 +123,7 @@ export function buildNavGroups(dept: DeptPermissions, counts: NavCounts = {}): N
     },
     {
       key: 'followups', label: 'Follow-ups', icon: Contact,
-      items: canDeptManageRegister(dept) ? [{ href: '/admin/register', label: 'Follow-ups', icon: Contact }] : [],
+      items: canDeptViewRegister(dept) ? [{ href: '/admin/register', label: 'Follow-ups', icon: Contact }] : [],
     },
     {
       key: 'reports', label: 'Reports', icon: BarChart3,
@@ -140,6 +140,7 @@ export function buildAdminLinks(dept: DeptPermissions): NavLink[] {
     ...(canDeptManageTeam(dept) ? [{ href: '/admin/team', label: 'Team', icon: Users }] : []),
     ...(dept.isSuperAdmin ? [
       { href: '/admin/departments', label: 'Departments', icon: Building2 },
+      { href: '/admin/permissions', label: 'Person permissions', icon: UserCog },
       { href: '/admin/settings',    label: 'Settings',    icon: Settings },
       { href: '/admin/activity',    label: 'Activity Log', icon: History },
     ] : []),

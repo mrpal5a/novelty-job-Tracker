@@ -9,8 +9,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getClaimsUser } from '@/lib/supabase/claims';
-import { getDeptPermissions, canDeptEditJobCards } from '@/lib/constants/departments';
-import { deptKeyOf } from '@/lib/identity';
+import { getUserPermissions, canDeptEditJobCards } from '@/lib/constants/departments';
 import { dieUpsFor } from '@/lib/plateDie';
 import { escapeLike } from '@/lib/search';
 import type { Die } from '@/lib/types';
@@ -40,7 +39,7 @@ export async function GET(request: NextRequest) {
   const db = await createServerSupabaseClient();
   const user = await getClaimsUser(db);
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  const perms = await getDeptPermissions(deptKeyOf(user));
+  const perms = await getUserPermissions(user);
   if (!perms) return NextResponse.json({ error: 'Invalid department' }, { status: 403 });
 
   const params = new URL(request.url).searchParams;

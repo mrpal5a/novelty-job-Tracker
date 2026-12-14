@@ -18,7 +18,7 @@ import { getClaimsUser, forgetLiveSessions } from '@/lib/supabase/claims';
 import { revalidateTag } from 'next/cache';
 import { userTag } from '@/lib/supabase/cached';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { getDeptPermissions, canDeptManageTeam } from '@/lib/constants/departments';
+import { getUserPermissions, getDeptPermissions, canDeptManageTeam } from '@/lib/constants/departments';
 import { usernameOf } from '@/lib/username';
 import { checkUsername } from '@/lib/teamDirectory';
 import { deptKeyOf, appMetaOf } from '@/lib/identity';
@@ -32,7 +32,7 @@ export async function DELETE(request: NextRequest, { params }: Params) {
   const user = await getClaimsUser(supabase);
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-  const perms = await getDeptPermissions(deptKeyOf(user));
+  const perms = await getUserPermissions(user);
   if (!canDeptManageTeam(perms)) {
     return NextResponse.json({ error: 'Only Admin can manage the team' }, { status: 403 });
   }
@@ -122,7 +122,7 @@ export async function PATCH(request: NextRequest, { params }: Params) {
   const user = await getClaimsUser(supabase);
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-  const perms = await getDeptPermissions(deptKeyOf(user));
+  const perms = await getUserPermissions(user);
   if (!canDeptManageTeam(perms)) {
     return NextResponse.json({ error: 'Only Admin can manage the team' }, { status: 403 });
   }

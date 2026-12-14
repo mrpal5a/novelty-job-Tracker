@@ -17,12 +17,17 @@ import { normalizeUsername, usernameProblem, USERNAME_MAX } from '@/lib/username
 import ResetPasswordModal from './ResetPasswordModal';
 import type { Member } from '@/lib/types';
 import AddMemberModal from './AddMemberModal';
+import Link from 'next/link';
 import RemoveAdminModal from './RemoveAdminModal';
 import { useDepartments } from '@/hooks/useReferenceData';
 
 type DepartmentOption = { key: string; display_name: string; is_super_admin: boolean };
 
-export default function TeamManager({ currentUserId }: { currentUserId: string }) {
+export default function TeamManager({ currentUserId, canSetPermissions }: {
+  currentUserId: string;
+  /** Super-admin departments may give one person their own exceptions (121). */
+  canSetPermissions: boolean;
+}) {
   const router = useRouter();
   const [members,       setMembers]       = useState<Member[]>([]);
   const [loading,       setLoading]       = useState(true);
@@ -202,6 +207,14 @@ export default function TeamManager({ currentUserId }: { currentUserId: string }
                   </span>
 
                   <div className="ml-auto flex items-center gap-1.5">
+                    {canSetPermissions && !isSelf && !isAdmin && member.department && (
+                      <Link
+                        href={`/admin/permissions?person=${member.id}`}
+                        className="inline-flex min-h-10 items-center rounded-[10px] border border-brand-border bg-white px-3 text-[13px] font-medium text-brand-ink transition-colors hover:bg-brand-surface-alt"
+                      >
+                        Permissions
+                      </Link>
+                    )}
                     <button
                       type="button"
                       onClick={() => setResetting(member)}
@@ -249,6 +262,7 @@ export default function TeamManager({ currentUserId }: { currentUserId: string }
           onClose={() => setResetting(null)}
         />
       )}
+
 
       {adding && (
         <AddMemberModal

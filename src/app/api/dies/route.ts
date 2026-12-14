@@ -8,11 +8,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getClaimsUser } from '@/lib/supabase/claims';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { getDeptPermissions, canDeptManageDiesPlates } from '@/lib/constants/departments';
+import { getUserPermissions, canDeptManageDiesPlates } from '@/lib/constants/departments';
 import { DIE_STATUSES, type DieStatus } from '@/lib/types';
 import { escapeLike, orMatch, orSizePair } from '@/lib/search';
 import { ROTO_DIE_SEARCH } from '@/lib/dieSearch';
-import { deptKeyOf } from '@/lib/identity';
 import { allPages } from '@/lib/api/allPages';
 import { layoutFrom } from '@/lib/plateDie';
 
@@ -129,7 +128,7 @@ export async function POST(request: NextRequest) {
   const user = await getClaimsUser(supabase);
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-  const perms = await getDeptPermissions(deptKeyOf(user));
+  const perms = await getUserPermissions(user);
   if (!perms) return NextResponse.json({ error: 'Invalid department' }, { status: 403 });
 
   if (!canDeptManageDiesPlates(perms)) {

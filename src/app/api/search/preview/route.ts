@@ -12,8 +12,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getClaimsUser } from '@/lib/supabase/claims';
-import { getDeptPermissions, canDeptViewStock } from '@/lib/constants/departments';
-import { deptKeyOf } from '@/lib/identity';
+import { getUserPermissions, canDeptViewStock } from '@/lib/constants/departments';
 
 const KINDS = {
   job: {
@@ -60,7 +59,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: 'Bad request' }, { status: 400 });
   }
 
-  if (kind === 'stock' && !canDeptViewStock(await getDeptPermissions(deptKeyOf(user)))) {
+  if (kind === 'stock' && !canDeptViewStock(await getUserPermissions(user))) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   }
 

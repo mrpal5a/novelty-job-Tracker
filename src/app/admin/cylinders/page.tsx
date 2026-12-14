@@ -5,9 +5,8 @@
 
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getClaimsUser } from '@/lib/supabase/claims';
-import { getDeptPermissions, canDeptManageCylinders } from '@/lib/constants/departments';
+import { getUserPermissions, canDeptManageCylinders, canDeptDelete } from '@/lib/constants/departments';
 import CylindersManager from '@/components/admin/CylindersManager';
-import { deptKeyOf } from '@/lib/identity';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,7 +18,7 @@ export const metadata = {
 export default async function CylindersPage() {
   const supabase = await createServerSupabaseClient();
   const user = await getClaimsUser(supabase);
-  const perms = await getDeptPermissions(deptKeyOf(user));
+  const perms = await getUserPermissions(user);
 
   return (
     <div className="space-y-4">
@@ -30,7 +29,7 @@ export default async function CylindersPage() {
         </p>
       </div>
 
-      <CylindersManager canManage={canDeptManageCylinders(perms)} />
+      <CylindersManager canManage={canDeptManageCylinders(perms)} canDelete={canDeptDelete(perms, 'cylinders')} />
     </div>
   );
 }

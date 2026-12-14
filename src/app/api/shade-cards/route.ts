@@ -12,7 +12,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { allPages } from '@/lib/api/allPages';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getClaimsUser } from '@/lib/supabase/claims';
-import { getDeptPermissions, canDeptManageShadeCards } from '@/lib/constants/departments';
+import { getUserPermissions, canDeptManageShadeCards } from '@/lib/constants/departments';
 import {
   SHADE_CARD_PAGE_SIZE,
   SHADE_CARD_SEARCH_COLUMNS,
@@ -20,7 +20,6 @@ import {
   isSelectableStatus,
   isMakingStatus,
 } from '@/lib/constants/shadeCards';
-import { deptKeyOf } from '@/lib/identity';
 import { containsPattern, escapeLike, onSearchText, orContains, searchAsPhrase, searchTerms } from '@/lib/search';
 import { isIsoDate } from '@/lib/jobViews';
 
@@ -177,7 +176,7 @@ export async function POST(request: NextRequest) {
   const user = await getClaimsUser(supabase);
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-  const perms = await getDeptPermissions(deptKeyOf(user));
+  const perms = await getUserPermissions(user);
   if (!perms) return NextResponse.json({ error: 'Invalid department' }, { status: 403 });
   if (!canDeptManageShadeCards(perms)) {
     return NextResponse.json({ error: 'Your department cannot add shade cards' }, { status: 403 });

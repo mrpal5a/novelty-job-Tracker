@@ -10,8 +10,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getClaimsUser } from '@/lib/supabase/claims';
-import { getDeptPermissions, canDeptEditJobCards } from '@/lib/constants/departments';
-import { deptKeyOf } from '@/lib/identity';
+import { getUserPermissions, canDeptEditJobCards } from '@/lib/constants/departments';
 import { jobCardDbError, jobCardWriter } from '@/lib/api/jobCardSources';
 import { JOB_CARD_LIST, jobCardFrom } from '@/lib/jobCard';
 import { onSearchText, orContains, searchAsPhrase, searchTerms } from '@/lib/search';
@@ -20,7 +19,7 @@ export async function GET(request: NextRequest) {
   const supabase = await createServerSupabaseClient();
   const user = await getClaimsUser(supabase);
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  const perms = await getDeptPermissions(deptKeyOf(user));
+  const perms = await getUserPermissions(user);
   if (!perms) return NextResponse.json({ error: 'Invalid department' }, { status: 403 });
 
   const params = new URL(request.url).searchParams;

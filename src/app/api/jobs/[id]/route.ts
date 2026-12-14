@@ -9,8 +9,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getClaimsUser } from '@/lib/supabase/claims';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { getDeptPermissions, canDeptSetPrinting, canDeptEditJobDetails, canDeptEditDeliveryDate } from '@/lib/constants/departments';
-import { deptKeyOf } from '@/lib/identity';
+import { getUserPermissions, canDeptDelete, canDeptSetPrinting, canDeptEditJobDetails, canDeptEditDeliveryDate } from '@/lib/constants/departments';
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -57,7 +56,7 @@ export async function PATCH(request: NextRequest, { params }: Params) {
   const user = await getClaimsUser(supabase);
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-  const perms = await getDeptPermissions(deptKeyOf(user));
+  const perms = await getUserPermissions(user);
   if (!perms) return NextResponse.json({ error: 'Invalid department' }, { status: 403 });
 
   const body = await request.json();
@@ -209,9 +208,9 @@ export async function DELETE(request: NextRequest, { params }: Params) {
   const user = await getClaimsUser(supabase);
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-  const perms = await getDeptPermissions(deptKeyOf(user));
-  if (!perms?.isSuperAdmin) {
-    return NextResponse.json({ error: 'Admin only' }, { status: 403 });
+  const perms = await getUserPermissions(user);
+  if (!canDeptDelete(perms, 'jobs')) {
+    return NextResponse.json({ error: 'You don’t have permission to delete jobs' }, { status: 403 });
   }
 
   const admin = createAdminClient();

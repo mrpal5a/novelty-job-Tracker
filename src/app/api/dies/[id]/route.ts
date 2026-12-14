@@ -12,10 +12,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getClaimsUser } from '@/lib/supabase/claims';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { getDeptPermissions, canDeptManageDiesPlates } from '@/lib/constants/departments';
+import { getUserPermissions, canDeptManageDiesPlates } from '@/lib/constants/departments';
 import { DIE_STATUSES } from '@/lib/types';
-import { deptKeyOf } from '@/lib/identity';
 import { layoutFrom } from '@/lib/plateDie';
+import { refuseDelete } from '@/lib/api/deleteGate';
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -32,7 +32,7 @@ async function denyWrite(): Promise<NextResponse | null> {
   const user = await getClaimsUser(supabase);
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-  const perms = await getDeptPermissions(deptKeyOf(user));
+  const perms = await getUserPermissions(user);
   if (!perms) return NextResponse.json({ error: 'Invalid department' }, { status: 403 });
 
   if (!canDeptManageDiesPlates(perms)) {
@@ -129,6 +129,8 @@ export async function DELETE(_request: NextRequest, { params }: Params) {
 
   const denied = await denyWrite();
   if (denied) return denied;
+  const noDelete = await refuseDelete('dies_plates', 'delete dies');
+  if (noDelete) return noDelete;
 
   const admin = createAdminClient();
   const { data, error } = await admin

@@ -17,8 +17,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getClaimsUser } from '@/lib/supabase/claims';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { getDeptPermissions, invalidateDeptCache } from '@/lib/constants/departments';
-import { deptKeyOf } from '@/lib/identity';
+import { getUserPermissions, invalidateDeptCache } from '@/lib/constants/departments';
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -27,7 +26,7 @@ async function requireSuperAdmin() {
   const user = await getClaimsUser(supabase);
   if (!user) return { error: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) } as const;
 
-  const perms = await getDeptPermissions(deptKeyOf(user));
+  const perms = await getUserPermissions(user);
   if (!perms?.isSuperAdmin) {
     return { error: NextResponse.json({ error: 'Only the super-admin department can manage departments' }, { status: 403 }) } as const;
   }

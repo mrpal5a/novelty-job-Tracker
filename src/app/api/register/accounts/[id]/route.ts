@@ -10,8 +10,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getClaimsUser } from '@/lib/supabase/claims';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { getDeptPermissions, canDeptManageRegister } from '@/lib/constants/departments';
-import { deptKeyOf } from '@/lib/identity';
+import { getUserPermissions, canDeptManageRegister } from '@/lib/constants/departments';
+import { refuseDelete } from '@/lib/api/deleteGate';
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -24,7 +24,7 @@ async function requireAdmin() {
   const user = await getClaimsUser(supabase);
   if (!user) return { error: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) } as const;
 
-  const perms = await getDeptPermissions(deptKeyOf(user));
+  const perms = await getUserPermissions(user);
   if (!canDeptManageRegister(perms)) {
     return { error: NextResponse.json({ error: 'Register is Admin only' }, { status: 403 }) } as const;
   }
@@ -65,6 +65,8 @@ export async function DELETE(_request: NextRequest, { params }: Params) {
   const { id } = await params;
   const gate = await requireAdmin();
   if ('error' in gate) return gate.error;
+  const noDelete = await refuseDelete('register', 'delete Register accounts');
+  if (noDelete) return noDelete;
 
   const admin = createAdminClient();
   const { data, error } = await admin.from('register_accounts').delete().eq('id', id).select('id');

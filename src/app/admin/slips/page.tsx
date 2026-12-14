@@ -10,13 +10,8 @@
 
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getClaimsUser } from '@/lib/supabase/claims';
-import {
-  getDeptPermissions,
-  canDeptPrintBoxSlips,
-  canDeptPrintRollSlips,
-} from '@/lib/constants/departments';
+import { getUserPermissions, canDeptPrintBoxSlips, canDeptPrintRollSlips } from '@/lib/constants/departments';
 import SlipsManager from '@/components/admin/SlipsManager';
-import { deptKeyOf } from '@/lib/identity';
 
 export const dynamic = 'force-dynamic';
 
@@ -28,7 +23,7 @@ export const metadata = {
 export default async function SlipsPage() {
   const supabase = await createServerSupabaseClient();
   const user = await getClaimsUser(supabase);
-  const perms = await getDeptPermissions(deptKeyOf(user));
+  const perms = await getUserPermissions(user);
 
   return (
     <div className="space-y-4">

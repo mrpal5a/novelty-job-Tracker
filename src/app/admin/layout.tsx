@@ -3,7 +3,7 @@ import React from 'react';
 import { redirect } from 'next/navigation';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getClaimsUser } from '@/lib/supabase/claims';
-import { getDeptPermissions } from '@/lib/constants/departments';
+import { getUserPermissions } from '@/lib/constants/departments';
 import AdminHeader from '@/components/admin/AdminHeader';
 import { usernameOf } from '@/lib/username';
 import NotesFeed from '@/components/admin/NotesFeed';
@@ -12,7 +12,7 @@ import MessagesWidget from '@/components/admin/MessagesWidget';
 import FabDock from '@/components/admin/FabDock';
 import { NotificationPrompt } from '@/components/ui/DesktopNotificationsToggle';
 import QueryProvider from '@/components/providers/QueryProvider';
-import { deptKeyOf, appMetaOf } from '@/lib/identity';
+import { appMetaOf } from '@/lib/identity';
 // Motion v2 (Expense Tracker motion). Rollback: drop data-motion below.
 import './motion-v2.css';
 
@@ -33,7 +33,7 @@ export default async function AdminLayout({
     redirect('/login');
   }
 
-  const perms = await getDeptPermissions(deptKeyOf(user));
+  const perms = await getUserPermissions(user);
   if (!perms) {
     // Valid Supabase user but no recognised department — mis-configured account
     redirect('/login?error=no_department');

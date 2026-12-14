@@ -11,7 +11,7 @@ import { cn, formatAdminDate } from '@/lib/utils';
 import type { InternalNotificationRecipient } from '@/lib/types';
 import AddRecipientModal from './AddRecipientModal';
 
-export default function NotificationRecipientsManager() {
+export default function NotificationRecipientsManager({ canDelete = false }: { canDelete?: boolean }) {
   const [recipients, setRecipients] = useState<InternalNotificationRecipient[]>([]);
   const [loading,    setLoading]    = useState(true);
   const [adding,     setAdding]     = useState(false);
@@ -107,7 +107,7 @@ export default function NotificationRecipientsManager() {
                 </p>
               </div>
 
-              <button
+              {canDelete && (<button
                 onClick={() => remove(recipient)}
                 aria-label={`Remove ${recipient.email}`}
                 className={cn(
@@ -118,7 +118,7 @@ export default function NotificationRecipientsManager() {
               >
                 <Trash2 className="w-4 h-4" aria-hidden="true" />
                 Remove
-              </button>
+              </button>)}
             </li>
           ))}
         </ul>

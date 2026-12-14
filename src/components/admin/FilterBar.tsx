@@ -44,7 +44,9 @@ export default function FilterBar({
     <div className="space-y-2">
       <div className={cn(
         'grid grid-cols-1 gap-2',
-        hideSearch ? 'sm:grid-cols-[minmax(0,240px)_minmax(0,280px)_auto] sm:justify-start' : 'sm:grid-cols-[1fr_auto_auto_auto]',
+        // Wider than a phone it wraps rather than squeezing: the search keeps
+        // 280px and Status, Sort and Urgent their full size.
+        hideSearch ? 'sm:grid-cols-[minmax(0,240px)_minmax(0,280px)_auto] sm:justify-start' : 'sm:flex sm:flex-wrap sm:items-center',
       )}>
         {/* Search.
             Six other admin pages use this icon + placeholder pattern; the
@@ -53,7 +55,7 @@ export default function FilterBar({
             Search and form entry are different jobs, so they no longer share
             a control: the floating label stays for data entry, search gets
             the affordance that says "type here". */}
-        {!hideSearch && <div className="relative">
+        {!hideSearch && <div className="relative sm:flex-[1_1_280px]">
           <Search
             className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--glass-muted)]"
             aria-hidden="true"

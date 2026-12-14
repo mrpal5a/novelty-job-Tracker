@@ -14,7 +14,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getClaimsUser } from '@/lib/supabase/claims';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { getDeptPermissions, canDeptManageDispatchNotifications } from '@/lib/constants/departments';
+import { getUserPermissions, canDeptManageDispatchNotifications } from '@/lib/constants/departments';
 import type { PendingDispatchNotification, PendingDispatchGroup, DispatchHistoryRow, DispatchLineOption } from '@/lib/types';
 import { deptKeyOf } from '@/lib/identity';
 import { allPages } from '@/lib/api/allPages';
@@ -28,7 +28,7 @@ export async function GET(request: NextRequest) {
   const user = await getClaimsUser(supabase);
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-  const perms = await getDeptPermissions(deptKeyOf(user));
+  const perms = await getUserPermissions(user);
   if (!canDeptManageDispatchNotifications(perms)) {
     return NextResponse.json({ error: 'Only Dispatch/Admin can view dispatch notifications' }, { status: 403 });
   }
@@ -139,7 +139,7 @@ export async function POST(request: NextRequest) {
   const user = await getClaimsUser(supabase);
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-  const perms = await getDeptPermissions(deptKeyOf(user));
+  const perms = await getUserPermissions(user);
   if (!canDeptManageDispatchNotifications(perms)) {
     return NextResponse.json({ error: 'Only Dispatch/Admin can add dispatch entries' }, { status: 403 });
   }

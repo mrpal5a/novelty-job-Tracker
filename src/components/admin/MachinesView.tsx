@@ -58,11 +58,12 @@ const STATE = {
 
 type Props = {
   canManage:   boolean;
+  canDelete?:  boolean;
   utilisation: MachineUtilisationReport;
   initialBoard?: BoardData; // rendered with the page, so nothing jumps on load
 };
 
-export default function MachinesView({ canManage, utilisation, initialBoard }: Props) {
+export default function MachinesView({ canManage, canDelete = false, utilisation, initialBoard }: Props) {
   const queryClient = useQueryClient();
   const query = useQuery({
     queryKey: ['machines', ''],
@@ -205,7 +206,7 @@ export default function MachinesView({ canManage, utilisation, initialBoard }: P
             now={now}
             availableJobs={query.data?.available_jobs ?? []}
             queuedAnywhere={queuedAnywhere}
-            canManage={canManage}
+            canManage={canManage} canDelete={canDelete}
             busy={busy}
             mutate={mutate}
           />
@@ -290,13 +291,14 @@ function MachineCard({ machine, snap, selected, onSelect }: {
 
 // ── The chosen machine's queue ────────────────────────────────
 
-function QueueCard({ machine, snap, now, availableJobs, queuedAnywhere, canManage, busy, mutate }: {
+function QueueCard({ machine, snap, now, availableJobs, queuedAnywhere, canManage, canDelete, busy, mutate }: {
   machine:        Machine;
   snap:           MachineSnapshot;
   now:            number;
   availableJobs:  AvailableJob[];
   queuedAnywhere: Set<string>;
   canManage:      boolean;
+  canDelete:      boolean;
   busy:           boolean;
   mutate:         Mutate;
 }) {
@@ -447,14 +449,14 @@ function QueueCard({ machine, snap, now, availableJobs, queuedAnywhere, canManag
             >
               {machine.is_active ? 'Mark not working' : 'Mark working'}
             </button>
-            <button
+            {canDelete && (<button
               type="button"
               disabled={busy}
               onClick={() => setConfirmRemove(true)}
               className="min-h-10 rounded-lg px-2.5 font-medium text-brand-danger hover:bg-red-50 disabled:opacity-40"
             >
               Remove machine
-            </button>
+            </button>)}
           </span>
         )}
       </div>

@@ -11,7 +11,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getClaimsUser } from '@/lib/supabase/claims';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { getDeptPermissions, canDeptManageDispatchNotifications } from '@/lib/constants/departments';
+import { getUserPermissions, canDeptManageDispatchNotifications } from '@/lib/constants/departments';
 import { deptKeyOf } from '@/lib/identity';
 import { linkWarnings } from '@/lib/dispatchLedger';
 import { enteredOnLine } from '@/lib/dispatchChecks';
@@ -23,7 +23,7 @@ async function authorise() {
   const user = await getClaimsUser(supabase);
   if (!user) return { error: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) };
 
-  const perms = await getDeptPermissions(deptKeyOf(user));
+  const perms = await getUserPermissions(user);
   if (!canDeptManageDispatchNotifications(perms)) {
     return { error: NextResponse.json({ error: 'Only Dispatch/Admin can link dispatch entries' }, { status: 403 }) };
   }

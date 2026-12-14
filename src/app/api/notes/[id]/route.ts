@@ -22,8 +22,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getClaimsUser } from '@/lib/supabase/claims';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { getDeptPermissions } from '@/lib/constants/departments';
-import { deptKeyOf } from '@/lib/identity';
+import { getUserPermissions } from '@/lib/constants/departments';
 import { parseNoteId, canEditNote } from '@/lib/notesView';
 
 type Params = { params: Promise<{ id: string }> };
@@ -71,7 +70,7 @@ export async function DELETE(_request: NextRequest, { params }: Params) {
   const user = await getClaimsUser(supabase);
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-  const perms = await getDeptPermissions(deptKeyOf(user));
+  const perms = await getUserPermissions(user);
   if (!perms?.isSuperAdmin) {
     return NextResponse.json({ error: 'Only Admin can delete notes' }, { status: 403 });
   }

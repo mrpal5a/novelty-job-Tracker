@@ -9,9 +9,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getClaimsUser } from '@/lib/supabase/claims';
-import { getDeptPermissions, canDeptManageShadeCards } from '@/lib/constants/departments';
+import { getUserPermissions, canDeptDelete, canDeptManageShadeCards } from '@/lib/constants/departments';
 import { isSelectableStatus, isMakingStatus } from '@/lib/constants/shadeCards';
-import { deptKeyOf } from '@/lib/identity';
 import { isIsoDate } from '@/lib/jobViews';
 
 type Params = { params: Promise<{ id: string }> };
@@ -56,7 +55,7 @@ async function requireManager() {
   const user = await getClaimsUser(supabase);
   if (!user) return { error: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) };
 
-  const perms = await getDeptPermissions(deptKeyOf(user));
+  const perms = await getUserPermissions(user);
   if (!perms) return { error: NextResponse.json({ error: 'Invalid department' }, { status: 403 }) };
   if (!canDeptManageShadeCards(perms)) {
     return { error: NextResponse.json({ error: 'Your department cannot change shade cards' }, { status: 403 }) };
@@ -258,9 +257,9 @@ export async function DELETE(_request: NextRequest, { params }: Params) {
   const user = await getClaimsUser(supabase);
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-  const perms = await getDeptPermissions(deptKeyOf(user));
-  if (!perms?.isSuperAdmin) {
-    return NextResponse.json({ error: 'Only an admin can delete a shade card' }, { status: 403 });
+  const perms = await getUserPermissions(user);
+  if (!canDeptDelete(perms, 'shade_cards')) {
+    return NextResponse.json({ error: 'You don’t have permission to delete shade cards' }, { status: 403 });
   }
 
   const { error } = await supabase.from('shade_cards').delete().eq('id', id);

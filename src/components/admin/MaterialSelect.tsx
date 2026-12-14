@@ -41,7 +41,7 @@ export default function MaterialSelect({ value, onChange, className }: {
 }
 
 /** "Materials" on the Plates and Dies toolbars: Prepress/Admin keep the list. */
-export function ManageMaterialsButton() {
+export function ManageMaterialsButton({ canDelete = false }: { canDelete?: boolean }) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -55,7 +55,7 @@ export function ManageMaterialsButton() {
         <span className="max-sm:sr-only">Materials</span>
       </button>
       {open && (
-        <ManageNamesModal title="Materials" subtitle="What every Material field picks from: plates, dies and job cards. BOM keeps its own list."
+        <ManageNamesModal canDelete={canDelete} title="Materials" subtitle="What every Material field picks from: plates, dies and job cards. BOM keeps its own list."
           icon={Layers} url="/api/materials" plural="materials" singular="material" queryKey={MATERIALS_KEY} onClose={() => setOpen(false)} />
       )}
     </>

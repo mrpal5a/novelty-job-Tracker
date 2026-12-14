@@ -8,9 +8,8 @@
 
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getClaimsUser } from '@/lib/supabase/claims';
-import { getDeptPermissions, canDeptManageShadeCards } from '@/lib/constants/departments';
+import { getUserPermissions, canDeptManageShadeCards, canDeptDelete } from '@/lib/constants/departments';
 import ShadeCardsManager from '@/components/admin/ShadeCardsManager';
-import { deptKeyOf } from '@/lib/identity';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,7 +21,7 @@ export const metadata = {
 export default async function ShadeCardsPage() {
   const supabase = await createServerSupabaseClient();
   const user = await getClaimsUser(supabase);
-  const perms = await getDeptPermissions(deptKeyOf(user));
+  const perms = await getUserPermissions(user);
 
   return (
     // The register is a working list, not a document: on a desktop viewport the
@@ -44,7 +43,7 @@ export default async function ShadeCardsPage() {
 
       <ShadeCardsManager
         canManage={canDeptManageShadeCards(perms)}
-        canDelete={perms?.isSuperAdmin ?? false}
+        canDelete={canDeptDelete(perms, 'shade_cards')}
         className="lg:flex-1 lg:min-h-0"
       />
     </div>

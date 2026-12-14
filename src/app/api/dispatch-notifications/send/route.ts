@@ -20,18 +20,17 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getClaimsUser } from '@/lib/supabase/claims';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { getDeptPermissions, canDeptManageDispatchNotifications } from '@/lib/constants/departments';
+import { getUserPermissions, canDeptManageDispatchNotifications } from '@/lib/constants/departments';
 import { getConsolidatedSubject, getConsolidatedEmailHTML, getDispatchThreadKey, type DispatchItem } from '@/lib/notifications/dispatchEmailTemplate';
 import { isMailerConfigured, sendMail } from '@/lib/notifications/mailer';
 import type { PendingDispatchNotification } from '@/lib/types';
-import { deptKeyOf } from '@/lib/identity';
 
 export async function POST(request: NextRequest) {
   const supabase = await createServerSupabaseClient();
   const user = await getClaimsUser(supabase);
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-  const perms = await getDeptPermissions(deptKeyOf(user));
+  const perms = await getUserPermissions(user);
   if (!canDeptManageDispatchNotifications(perms)) {
     return NextResponse.json({ error: 'Only Dispatch/Admin can send dispatch notifications' }, { status: 403 });
   }

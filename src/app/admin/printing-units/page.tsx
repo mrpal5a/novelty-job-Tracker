@@ -4,9 +4,8 @@
 
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getClaimsUser } from '@/lib/supabase/claims';
-import { getDeptPermissions } from '@/lib/constants/departments';
+import { getUserPermissions, canDeptEditPrintingUnits, canDeptDelete } from '@/lib/constants/departments';
 import PrintingUnitsManager from '@/components/admin/PrintingUnitsManager';
-import { deptKeyOf } from '@/lib/identity';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,14 +19,9 @@ export default async function PrintingUnitsPage() {
   // means non-Admins never see a screen whose every control 403s.
   const supabase = await createServerSupabaseClient();
   const user = await getClaimsUser(supabase);
-  const perms = await getDeptPermissions(deptKeyOf(user));
-  // TODO(dept-migration): this page gates the printing-UNITS master list
-  // (create/rename a unit), a distinct concept from 'printing_edit' (who
-  // may set a JOB's printing method — Prepress/Production). No named
-  // feature_key covers "manage the printing-units list" specifically yet;
-  // preserved as super-admin-only for now. Consider adding a
-  // 'printing_units_manage' feature_key if this should become grantable.
-  const isAdmin = perms?.isSuperAdmin ?? false;
+  const perms = await getUserPermissions(user);
+  // printing_units_edit / printing_units_delete (migration 122; Admin only before).
+  const isAdmin = canDeptEditPrintingUnits(perms);
 
   return (
     <div className="space-y-4">
@@ -40,12 +34,12 @@ export default async function PrintingUnitsPage() {
       </div>
 
       {isAdmin ? (
-        <PrintingUnitsManager />
+        <PrintingUnitsManager canDelete={canDeptDelete(perms, 'printing_units')} />
       ) : (
         <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
-          <p className="text-sm font-medium text-amber-900">Admin access required</p>
+          <p className="text-sm font-medium text-amber-900">No access to printing units</p>
           <p className="text-sm text-amber-800 mt-1">
-            Printing units are managed by Admin. Your department is{' '}
+            You don’t have permission to manage printing units. Your department is{' '}
             {perms?.displayName ?? 'not recognised'}.
           </p>
         </div>

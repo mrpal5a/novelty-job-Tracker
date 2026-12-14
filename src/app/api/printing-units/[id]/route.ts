@@ -1,32 +1,32 @@
 // src/app/api/printing-units/[id]/route.ts
 // ============================================================
 // PATCH  /api/printing-units/[id]  — rename / change method / retire
-// DELETE /api/printing-units/[id]  — hard delete (Admin only)
+// DELETE /api/printing-units/[id]  — hard delete (printing_units_delete)
 // ============================================================
 
 import { NextRequest, NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getClaimsUser } from '@/lib/supabase/claims';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { getDeptPermissions } from '@/lib/constants/departments';
+import { getUserPermissions, canDeptEditPrintingUnits } from '@/lib/constants/departments';
+import { refuseDelete } from '@/lib/api/deleteGate';
 import { PRINTING_METHODS, type PrintingMethod } from '@/lib/types';
-import { deptKeyOf } from '@/lib/identity';
 
 interface Params {
   params: Promise<{ id: string }>;
 }
 
-/** Both handlers are Admin-only; returns null when authorised. */
+/** Both handlers need printing_units_edit; returns null when authorised. */
 async function requireAdmin() {
   const supabase = await createServerSupabaseClient();
   const user = await getClaimsUser(supabase);
   if (!user) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
-  const perms = await getDeptPermissions(deptKeyOf(user));
-  if (!perms?.isSuperAdmin) {
+  const perms = await getUserPermissions(user);
+  if (!canDeptEditPrintingUnits(perms)) {
     return NextResponse.json(
-      { error: 'Only Admin can manage printing units' },
+      { error: 'You don’t have permission to change printing units' },
       { status: 403 },
     );
   }
@@ -104,6 +104,8 @@ export async function PATCH(request: NextRequest, { params }: Params) {
 export async function DELETE(_request: NextRequest, { params }: Params) {
   const denied = await requireAdmin();
   if (denied) return denied;
+  const noDelete = await refuseDelete('printing_units', 'delete printing units');
+  if (noDelete) return noDelete;
 
   const { id } = await params;
   const admin = createAdminClient();

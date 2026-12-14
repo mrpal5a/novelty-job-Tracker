@@ -135,7 +135,7 @@ function buildFlatbedDieExportColumns(srNoMap: Map<string, number>): CsvColumn<F
   ];
 }
 
-export default function FlatbedDiesManager({ canManage }: { canManage: boolean }) {
+export default function FlatbedDiesManager({ canManage, canDelete = false }: { canManage: boolean; canDelete?: boolean }) {
   const [search,      setSearch]      = useState('');
   // ?field=size — a plate's "matching die" link opens on a size search.
   const urlField = useSearchParams().get('field');
@@ -237,8 +237,9 @@ export default function FlatbedDiesManager({ canManage }: { canManage: boolean }
 
   return (
     <div className="space-y-3">
-      {/* Toolbar */}
-      <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+      {/* Toolbar — wraps rather than squeezing once it's a row: the search
+          keeps 280px and every control its full size. */}
+      <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2">
         <select
           value={searchField}
           onChange={(e) => setSearchField(e.target.value)}
@@ -255,7 +256,7 @@ export default function FlatbedDiesManager({ canManage }: { canManage: boolean }
           ))}
         </select>
 
-        <div className="relative flex-1">
+        <div className="relative flex-1 sm:flex-[1_1_280px]">
           <Search
             className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--glass-muted)]"
             aria-hidden="true"
@@ -385,7 +386,7 @@ export default function FlatbedDiesManager({ canManage }: { canManage: boolean }
                         Edit
                       </button>
 
-                      <button
+                      {canDelete && (<button
                         onClick={() =>
                           confirming === die.id ? remove(die) : setConfirming(die.id)
                         }
@@ -408,7 +409,7 @@ export default function FlatbedDiesManager({ canManage }: { canManage: boolean }
                         {busyId === die.id
                           ? 'Deleting…'
                           : confirming === die.id ? 'Confirm' : 'Delete'}
-                      </button>
+                      </button>)}
                     </div>
                   )}
                 </div>
@@ -498,7 +499,7 @@ export default function FlatbedDiesManager({ canManage }: { canManage: boolean }
                                   Cancel
                                 </button>
                               </div>
-                            ) : (
+                            ) : canDelete && (
                               <button
                                 onClick={() => setConfirming(die.id)}
                                 aria-label={`Delete the flatbed die ${die.shape ?? ''}`}

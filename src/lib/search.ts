@@ -226,3 +226,55 @@ export async function searchAsPhrase(
   if (error) throw error;
   return Boolean(data?.length);
 }
+
+// ── Typo correction: the Ctrl K palette only ────────────────────────
+// When a palette search finds nothing at all, each typed word that isn't
+// found is swapped for the closest real word (search_vocabulary, 120), and
+// the search runs again. Codes, racks and sizes are never guessed at: a
+// typed word with a digit in it is kept exactly as typed, since a PM code
+// one digit off is another product.
+
+/** Letters typed, Levenshtein distance; with `swaps`, two neighbouring
+ *  letters typed the wrong way round count as one slip, not two. */
+export function editDistance(a: string, b: string, swaps = false): number {
+  let before: number[] = [];
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++) {
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (swaps && i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) cur[j] = Math.min(cur[j], before[j - 2] + 1);
+    }
+    [before, prev] = [prev, cur];
+  }
+  return prev[b.length];
+}
+
+/** Slips allowed: one in a 4–5 letter word, two from 6 letters. */
+const slipsFor = (word: string) => (word.length >= 6 ? 2 : 1);
+
+/**
+ * `q` with each unknown word replaced by the closest word in `vocab`
+ * (most-used first, so a tie goes to the commoner word), or null when
+ * nothing changes. A word is known when some vocab word contains it — the
+ * search matches inside words. Words under 4 letters, and anything typed
+ * with a digit ("2032", "upl03", "50x50"), are left as typed.
+ */
+export function correctQuery(q: string, vocab: readonly string[]): string | null {
+  let changed = false;
+  const fix = (w: string) => {
+    if (w.length < 4 || vocab.some((v) => v.includes(w))) return w;
+    let best = w;
+    let bestD = slipsFor(w) + 1;
+    for (const v of vocab) {
+      if (Math.abs(v.length - w.length) >= bestD) continue;
+      const d = editDistance(w, v, true);
+      if (d < bestD) [best, bestD] = [v, d];
+    }
+    if (best !== w) changed = true;
+    return best;
+  };
+  const out = q.trim().split(/\s+/).map((token) =>
+    /\d/.test(token) ? token : token.toLowerCase().split(/[^a-z]+/).filter(Boolean).map(fix).join(' '));
+  return changed ? out.filter(Boolean).join(' ') : null;
+}

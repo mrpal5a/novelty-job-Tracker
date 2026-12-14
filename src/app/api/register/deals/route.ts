@@ -9,8 +9,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getClaimsUser } from '@/lib/supabase/claims';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { getDeptPermissions, canDeptManageRegister } from '@/lib/constants/departments';
-import { deptKeyOf } from '@/lib/identity';
+import { getUserPermissions, canDeptManageRegister, canDeptViewRegister } from '@/lib/constants/departments';
 
 const STAGES = ['enquiry', 'artwork', 'quotation', 'approval', 'po'] as const;
 
@@ -26,20 +25,20 @@ function stage(value: unknown): string {
   return typeof value === 'string' && (STAGES as readonly string[]).includes(value) ? value : 'enquiry';
 }
 
-async function requireAdmin() {
+async function requireAdmin(readOnly = false) {
   const supabase = await createServerSupabaseClient();
   const user = await getClaimsUser(supabase);
   if (!user) return { error: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) } as const;
 
-  const perms = await getDeptPermissions(deptKeyOf(user));
-  if (!perms || !canDeptManageRegister(perms)) {
+  const perms = await getUserPermissions(user);
+  if (!perms || !(readOnly ? canDeptViewRegister(perms) : canDeptManageRegister(perms))) {
     return { error: NextResponse.json({ error: 'Register is Admin only' }, { status: 403 }) } as const;
   }
   return { user, perms, supabase } as const;
 }
 
 export async function GET(_request: NextRequest) {
-  const gate = await requireAdmin();
+  const gate = await requireAdmin(true);
   if ('error' in gate) return gate.error;
 
   const { data, error } = await gate.supabase

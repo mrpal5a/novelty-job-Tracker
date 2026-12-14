@@ -8,9 +8,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getClaimsUser } from '@/lib/supabase/claims';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { getDeptPermissions, canDeptManageCylinders } from '@/lib/constants/departments';
+import { getUserPermissions, canDeptManageCylinders } from '@/lib/constants/departments';
 import { parseCylinder } from '@/lib/cylinders';
-import { deptKeyOf } from '@/lib/identity';
 
 // A shop owns tens of cylinders, not thousands: the page gets them all and
 // searches in the browser.
@@ -34,7 +33,7 @@ export async function POST(request: NextRequest) {
   const user = await getClaimsUser(supabase);
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-  const perms = await getDeptPermissions(deptKeyOf(user));
+  const perms = await getUserPermissions(user);
   if (!perms) return NextResponse.json({ error: 'Invalid department' }, { status: 403 });
   if (!canDeptManageCylinders(perms)) {
     return NextResponse.json({ error: 'Your department cannot add cylinders' }, { status: 403 });

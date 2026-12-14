@@ -99,9 +99,10 @@ function groupByParty(stock: LabelStock[]): PartyFolder[] {
 }
 
 export default function LabelStockManager({
-  canManage, canClearHistory = false,
+  canManage, canDelete = false, canClearHistory = false,
 }: {
   canManage: boolean;
+  canDelete?: boolean;
   canClearHistory?: boolean;
 }) {
   const [search,      setSearch]      = useState('');
@@ -270,7 +271,7 @@ export default function LabelStockManager({
             ))}
           </div>
 
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center lg:py-1.5">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center lg:shrink-0 lg:py-1.5">
             <div className="relative sm:w-80">
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-brand-muted" aria-hidden="true" />
               <input
@@ -375,7 +376,7 @@ export default function LabelStockManager({
                           busy={busyId === entry.id}
                           onDispatch={() => setDispatching(entry)}
                           onEdit={() => setEditing(entry)}
-                          onAskDelete={() => setConfirmDeleteId(entry.id)}
+                          onAskDelete={canDelete ? () => setConfirmDeleteId(entry.id) : undefined}
                           onCancelDelete={() => setConfirmDeleteId(null)}
                           onDelete={() => remove(entry)}
                         />
@@ -423,7 +424,7 @@ function StockRow({
   busy: boolean;
   onDispatch: () => void;
   onEdit: () => void;
-  onAskDelete: () => void;
+  onAskDelete?: () => void;
   onCancelDelete: () => void;
   onDelete: () => void;
 }) {
@@ -502,12 +503,14 @@ function StockRow({
                     title="Edit"
                     onClick={onEdit}
                   />
+                  {onAskDelete && (
                   <Button
-                    size="sm" intent="danger" icon={Trash2}
-                    aria-label={`Delete stock entry for ${entry.party}`}
-                    title="Delete an entry added by mistake — use Dispatch for labels that went out"
-                    onClick={onAskDelete}
-                  />
+                      size="sm" intent="danger" icon={Trash2}
+                      aria-label={`Delete stock entry for ${entry.party}`}
+                      title="Delete an entry added by mistake — use Dispatch for labels that went out"
+                      onClick={onAskDelete}
+                    />
+                  )}
                 </>
               )}
             </div>

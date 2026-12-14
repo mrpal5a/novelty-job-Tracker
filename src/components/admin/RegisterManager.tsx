@@ -95,7 +95,8 @@ const btnQuiet = 'inline-flex items-center justify-center gap-1.5 min-h-11 px-3 
 const btnDanger = 'inline-flex items-center justify-center gap-1.5 min-h-11 px-3 rounded-[10px] text-xs font-medium border border-brand-border bg-white text-brand-danger hover:bg-red-50 transition-colors disabled:opacity-50';
 
 // ── main component ───────────────────────────────────────────
-export default function RegisterManager() {
+/** canEdit false = view only (register_view); canDelete needs canEdit (migration 122). */
+export default function RegisterManager({ canEdit, canDelete }: { canEdit: boolean; canDelete: boolean }) {
   const [view,       setView]       = useState<View>('today');
   const [search,     setSearch]     = useState('');
 
@@ -248,12 +249,14 @@ export default function RegisterManager() {
             <Copy className="w-4 h-4" aria-hidden="true" /> Week report
           </button>
           <CsvExportButton rows={openDeals} columns={csvColumns} filename="register-enquiries" />
-          <button onClick={() => setAddingAccount(true)} className={btnQuiet}>
-            <Users className="w-4 h-4" aria-hidden="true" /> New account
-          </button>
-          <button onClick={() => setDealModal({ deal: null })} className={btnPrimary}>
-            <Plus className="w-4 h-4" aria-hidden="true" /> New enquiry
-          </button>
+          {canEdit && <>
+            <button onClick={() => setAddingAccount(true)} className={btnQuiet}>
+              <Users className="w-4 h-4" aria-hidden="true" /> New account
+            </button>
+            <button onClick={() => setDealModal({ deal: null })} className={btnPrimary}>
+              <Plus className="w-4 h-4" aria-hidden="true" /> New enquiry
+            </button>
+          </>}
         </div>
       </div>
 
@@ -263,10 +266,10 @@ export default function RegisterManager() {
         </div>
       ) : view === 'today' ? (
         <TodayView deals={openDeals.filter(matchesQuery)} activities={activities}
-          accountOf={accountOf} onLog={setLogDeal} onEdit={(d) => setDealModal({ deal: d })} />
+          accountOf={accountOf} onLog={canEdit ? setLogDeal : undefined} onEdit={canEdit ? (d) => setDealModal({ deal: d }) : undefined} />
       ) : view === 'pipeline' ? (
         <PipelineView deals={openDeals.filter(matchesQuery)} accountOf={accountOf}
-          onEdit={(d) => setDealModal({ deal: d })} />
+          onEdit={canEdit ? (d) => setDealModal({ deal: d }) : undefined} />
       ) : view === 'accounts' ? (
         <AccountsView accounts={accounts} deals={deals} search={search} onOpen={setDetailAccount} />
       ) : (
@@ -276,6 +279,7 @@ export default function RegisterManager() {
       {(addingAccount || editingAccount) && (
         <AccountFormModal
           account={editingAccount}
+          canDelete={canDelete}
           onClose={() => { setAddingAccount(false); setEditingAccount(null); }}
           onSaved={(msg) => { setAddingAccount(false); setEditingAccount(null); afterMutate(msg); }}
         />
@@ -286,6 +290,7 @@ export default function RegisterManager() {
           deal={dealModal.deal}
           presetAccountId={dealModal.accountId}
           accounts={accounts}
+          canDelete={canDelete}
           onClose={() => setDealModal(null)}
           onSaved={(msg) => { setDealModal(null); afterMutate(msg); }}
         />
@@ -306,9 +311,9 @@ export default function RegisterManager() {
           deals={deals.filter((d) => d.account_id === detailAccount.id)}
           activities={activities.filter((a) => a.account_id === detailAccount.id)}
           onClose={() => setDetailAccount(null)}
-          onEditAccount={() => { setEditingAccount(detailAccount); setDetailAccount(null); }}
-          onNewDeal={() => { setDealModal({ deal: null, accountId: detailAccount.id }); setDetailAccount(null); }}
-          onOpenDeal={(d) => { setDealModal({ deal: d }); setDetailAccount(null); }}
+          onEditAccount={canEdit ? () => { setEditingAccount(detailAccount); setDetailAccount(null); } : undefined}
+          onNewDeal={canEdit ? () => { setDealModal({ deal: null, accountId: detailAccount.id }); setDetailAccount(null); } : undefined}
+          onOpenDeal={canEdit ? (d) => { setDealModal({ deal: d }); setDetailAccount(null); } : undefined}
         />
       )}
     </div>
@@ -318,7 +323,7 @@ export default function RegisterManager() {
 // ── row card (Today view) ───────────────────────────────────
 function DealRow({ deal, account, onLog, onEdit }: {
   deal: RegisterDeal; account?: RegisterAccount;
-  onLog: () => void; onEdit: () => void;
+  onLog?: () => void; onEdit?: () => void;
 }) {
   const s = stageMeta(deal.stage);
   return (
@@ -339,12 +344,12 @@ function DealRow({ deal, account, onLog, onEdit }: {
           {deal.value !== null && <span className={cn(chip, metaChip, 'font-mono')}>{fmtMoney(deal.value)}</span>}
         </div>
       </div>
-      <div className="flex items-center gap-1.5 shrink-0">
-        <button onClick={onLog} className={cn(btnPrimary, '!min-h-9 !px-3 text-xs')}>
+      {(onLog || onEdit) && <div className="flex items-center gap-1.5 shrink-0">
+        {onLog && <button onClick={onLog} className={cn(btnPrimary, '!min-h-9 !px-3 text-xs')}>
           <PhoneCall className="w-3.5 h-3.5" aria-hidden="true" /> Log follow-up
-        </button>
-        <button onClick={onEdit} className={cn(btnQuiet, '!min-h-9 !px-3 text-xs')}>Edit</button>
-      </div>
+        </button>}
+        {onEdit && <button onClick={onEdit} className={cn(btnQuiet, '!min-h-9 !px-3 text-xs')}>Edit</button>}
+      </div>}
     </div>
   );
 }
@@ -353,7 +358,7 @@ function DealRow({ deal, account, onLog, onEdit }: {
 function TodayView({ deals, activities, accountOf, onLog, onEdit }: {
   deals: RegisterDeal[]; activities: RegisterActivity[];
   accountOf: (id: string) => RegisterAccount | undefined;
-  onLog: (d: RegisterDeal) => void; onEdit: (d: RegisterDeal) => void;
+  onLog?: (d: RegisterDeal) => void; onEdit?: (d: RegisterDeal) => void;
 }) {
   const t = todayISO();
   const overdue = deals.filter((d) => d.next_action_date && d.next_action_date < t)
@@ -399,7 +404,7 @@ function TodayView({ deals, activities, accountOf, onLog, onEdit }: {
 function RegisterSection({ title, list, emptyMsg, urgent, accountOf, onLog, onEdit }: {
   title: string; list: RegisterDeal[]; emptyMsg: string; urgent?: boolean;
   accountOf: (id: string) => RegisterAccount | undefined;
-  onLog: (d: RegisterDeal) => void; onEdit: (d: RegisterDeal) => void;
+  onLog?: (d: RegisterDeal) => void; onEdit?: (d: RegisterDeal) => void;
 }) {
   return (
     <section>
@@ -412,7 +417,7 @@ function RegisterSection({ title, list, emptyMsg, urgent, accountOf, onLog, onEd
       ) : (
         <div className="space-y-2">
           {list.map((d) => (
-            <DealRow key={d.id} deal={d} account={accountOf(d.account_id)} onLog={() => onLog(d)} onEdit={() => onEdit(d)} />
+            <DealRow key={d.id} deal={d} account={accountOf(d.account_id)} onLog={onLog && (() => onLog(d))} onEdit={onEdit && (() => onEdit(d))} />
           ))}
         </div>
       )}
@@ -423,7 +428,7 @@ function RegisterSection({ title, list, emptyMsg, urgent, accountOf, onLog, onEd
 // ── Pipeline view ────────────────────────────────────────────
 function PipelineView({ deals, accountOf, onEdit }: {
   deals: RegisterDeal[]; accountOf: (id: string) => RegisterAccount | undefined;
-  onEdit: (d: RegisterDeal) => void;
+  onEdit?: (d: RegisterDeal) => void;
 }) {
   // Narrow the board to what needs a move today — the pills count across
   // every stage, so "Overdue 2" says where to look before the columns do.
@@ -477,8 +482,8 @@ function PipelineView({ deals, accountOf, onEdit }: {
             </div>
             <div className="p-2 space-y-1.5 flex-1 min-h-[80px]">
               {list.map((d) => (
-                <button key={d.id} onClick={() => onEdit(d)}
-                  className="w-full text-left rounded-lg border border-[var(--glass-border)] bg-white/60 hover:border-emerald-300/70 transition-colors p-2.5">
+                <button key={d.id} onClick={() => onEdit?.(d)} disabled={!onEdit}
+                  className="w-full text-left rounded-lg border border-[var(--glass-border)] bg-white/60 enabled:hover:border-emerald-300/70 transition-colors p-2.5">
                   <p className="text-xs font-semibold text-[var(--glass-ink)]">{accountOf(d.account_id)?.name ?? '—'}</p>
                   <p className="text-[11px] text-[var(--glass-muted)] mt-0.5">{d.title}</p>
                   <span className={cn(chip, dueChipCls(d.next_action_date), 'mt-1.5')}>{dueLabel(d.next_action_date)}</span>
@@ -572,8 +577,8 @@ function EmptyRegister({ message }: { message: string }) {
 }
 
 // ── Account form modal ───────────────────────────────────────
-function AccountFormModal({ account, onClose, onSaved }: {
-  account: RegisterAccount | null; onClose: () => void; onSaved: (msg: string) => void;
+function AccountFormModal({ account, canDelete, onClose, onSaved }: {
+  account: RegisterAccount | null; canDelete: boolean; onClose: () => void; onSaved: (msg: string) => void;
 }) {
   const titleId = useId();
   const [name, setName] = useState(account?.name ?? '');
@@ -669,7 +674,7 @@ function AccountFormModal({ account, onClose, onSaved }: {
         </div>
         <div className="flex items-center gap-3 justify-between mt-5">
           <div>
-            {account && (
+            {account && canDelete && (
               confirmingDelete ? (
                 <button onClick={remove} disabled={busy} onBlur={() => setConfirmingDelete(false)} className={btnDanger}>
                   <Trash2 className="w-3.5 h-3.5" aria-hidden="true" /> Confirm delete
@@ -692,8 +697,8 @@ function AccountFormModal({ account, onClose, onSaved }: {
 }
 
 // ── Deal form modal ──────────────────────────────────────────
-function DealFormModal({ deal, presetAccountId, accounts, onClose, onSaved }: {
-  deal: RegisterDeal | null; presetAccountId?: string; accounts: RegisterAccount[];
+function DealFormModal({ deal, presetAccountId, accounts, canDelete, onClose, onSaved }: {
+  deal: RegisterDeal | null; presetAccountId?: string; accounts: RegisterAccount[]; canDelete: boolean;
   onClose: () => void; onSaved: (msg: string) => void;
 }) {
   const titleId = useId();
@@ -818,7 +823,7 @@ function DealFormModal({ deal, presetAccountId, accounts, onClose, onSaved }: {
 
         <div className="flex flex-wrap items-center gap-2 justify-between mt-5">
           <div className="flex gap-2 flex-wrap">
-            {deal && <button onClick={() => setConfirmingDelete(true)} disabled={busy} className={btnDanger}><Trash2 className="w-3.5 h-3.5" aria-hidden="true" /> Delete</button>}
+            {deal && canDelete && <button onClick={() => setConfirmingDelete(true)} disabled={busy} className={btnDanger}><Trash2 className="w-3.5 h-3.5" aria-hidden="true" /> Delete</button>}
             {deal && deal.status === 'open' && <button onClick={() => setPromptingLost(true)} disabled={busy} className={cn(btnQuiet, '!min-h-9 !px-3 text-xs')}>Mark lost</button>}
             {deal && deal.status === 'open' && <button onClick={() => patch({ status: 'won' }, 'Marked won')} disabled={busy} className={cn(btnQuiet, '!min-h-9 !px-3 text-xs !text-emerald-700 !border-emerald-300')}>Mark won</button>}
             {deal && deal.status !== 'open' && <button onClick={() => patch({ status: 'open' }, 'Reopened')} disabled={busy} className={cn(btnQuiet, '!min-h-9 !px-3 text-xs')}>Reopen</button>}
@@ -936,7 +941,7 @@ function LogFollowUpModal({ deal, account, onClose, onSaved }: {
 // ── Account detail modal ─────────────────────────────────────
 function AccountDetailModal({ account, deals, activities, onClose, onEditAccount, onNewDeal, onOpenDeal }: {
   account: RegisterAccount; deals: RegisterDeal[]; activities: RegisterActivity[];
-  onClose: () => void; onEditAccount: () => void; onNewDeal: () => void; onOpenDeal: (d: RegisterDeal) => void;
+  onClose: () => void; onEditAccount?: () => void; onNewDeal?: () => void; onOpenDeal?: (d: RegisterDeal) => void;
 }) {
   const titleId = useId();
   const sortedActs = [...activities].sort((a, b) => b.date.localeCompare(a.date));
@@ -959,7 +964,7 @@ function AccountDetailModal({ account, deals, activities, onClose, onEditAccount
               {deals.map((d) => {
                 const s = stageMeta(d.stage);
                 return (
-                  <button key={d.id} onClick={() => onOpenDeal(d)} className="w-full text-left flex items-center gap-2 rounded-lg border border-[var(--glass-border)] px-3 py-2 hover:border-emerald-300/70 transition-colors">
+                  <button key={d.id} onClick={() => onOpenDeal?.(d)} disabled={!onOpenDeal} className="w-full text-left flex items-center gap-2 rounded-lg border border-[var(--glass-border)] px-3 py-2 enabled:hover:border-emerald-300/70 transition-colors">
                     <span className={cn('w-1.5 h-1.5 rounded-full shrink-0', s.dot)} aria-hidden="true" />
                     <span className="text-xs font-medium text-[var(--glass-ink)] flex-1 truncate">{d.title}</span>
                     <span className={cn(chip, d.status === 'won' ? '!px-0 font-semibold text-brand-success' : d.status === 'lost' ? '!px-0 text-brand-muted' : dueChipCls(d.next_action_date))}>
@@ -991,8 +996,8 @@ function AccountDetailModal({ account, deals, activities, onClose, onEditAccount
 
         <div className="flex gap-3 justify-end mt-5 pt-4 border-t border-[var(--glass-border)]">
           <button onClick={onClose} className="px-4 py-2 text-sm font-medium text-[var(--glass-muted)] hover:text-[var(--glass-ink)] transition-colors">Close</button>
-          <button onClick={onEditAccount} className={btnQuiet}><Pencil className="w-4 h-4" aria-hidden="true" /> Edit account</button>
-          <button onClick={onNewDeal} className={btnPrimary}><Plus className="w-4 h-4" aria-hidden="true" /> New enquiry</button>
+          {onEditAccount && <button onClick={onEditAccount} className={btnQuiet}><Pencil className="w-4 h-4" aria-hidden="true" /> Edit account</button>}
+          {onNewDeal && <button onClick={onNewDeal} className={btnPrimary}><Plus className="w-4 h-4" aria-hidden="true" /> New enquiry</button>}
         </div>
       </div>
     </ModalShell>

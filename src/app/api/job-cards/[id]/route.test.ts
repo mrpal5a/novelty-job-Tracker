@@ -27,7 +27,7 @@ describe('job cards: who may do what', () => {
     expect(writes('job_cards')[1].payload).toEqual({ direction: 'UNWIND#4' });
     const res = await remove();
     expect(res.status).toBe(403);
-    expect((await res.json()).error).toBe('Only Admin can delete a job card');
+    expect((await res.json()).error).toBe('You don’t have permission to delete job cards');
     expect(writes('job_cards').some((c) => c.op === 'delete')).toBe(false);
   });
 

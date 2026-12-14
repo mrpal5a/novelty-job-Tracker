@@ -18,7 +18,7 @@ import { ChevronDown, ChevronUp, PauseCircle, Pencil, Trash2, CheckCircle2 } fro
 import { cn, formatJobCardNumber, formatNumericDate, formatQty } from '@/lib/utils';
 import { deliveryWords, separationOf } from '@/lib/jobViews';
 import { JOB_TYPE_BADGE, unitDigit, unitCircleClass } from '@/lib/constants/statusColors';
-import { canDeptEditJobDetails, canDeptSeePrices } from '@/lib/constants/departments';
+import { canDeptEditJobDetails, canDeptSeePrices, canDeptDelete } from '@/lib/constants/departments';
 import { useJobActions } from '@/hooks/useJobActions';
 import type { Job } from '@/lib/types';
 import type { DeptPermissions } from '@/lib/constants/departments';
@@ -264,7 +264,7 @@ function JobRow({
 
             <JobDuplicateButton job={job} onDuplicate={onDuplicate} />
 
-            {dept.isSuperAdmin && (
+            {canDeptDelete(dept, 'jobs') && (
               <Button
                 size="sm"
                 intent="danger"

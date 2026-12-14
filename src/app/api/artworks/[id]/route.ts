@@ -12,10 +12,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getClaimsUser } from '@/lib/supabase/claims';
-import { getDeptPermissions } from '@/lib/constants/departments';
+import { getUserPermissions } from '@/lib/constants/departments';
 import { deleteArtworkFiles, splitByIssuedCards } from '@/lib/api/artworkFiles';
 import { jobCardWriter } from '@/lib/api/jobCardSources';
-import { deptKeyOf } from '@/lib/identity';
 import { ARTWORK_BUCKET } from '@/lib/artwork';
 
 type Params = { params: Promise<{ id: string }> };
@@ -25,7 +24,7 @@ export async function GET(_request: NextRequest, { params }: Params) {
   const { id } = await params;
   const user = await getClaimsUser(await createServerSupabaseClient());
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  if (!(await getDeptPermissions(deptKeyOf(user)))) return NextResponse.json({ error: 'Invalid department' }, { status: 403 });
+  if (!(await getUserPermissions(user))) return NextResponse.json({ error: 'Invalid department' }, { status: 403 });
   if (!UUID.test(id)) return NextResponse.json({ error: 'Artwork not found' }, { status: 404 });
 
   const db = createAdminClient();

@@ -2,7 +2,7 @@
 // correcting and cancelling a line on the order worksheet.
 
 import { describe, it, expect } from 'vitest';
-import { signIn, respond, json, params, writes } from '@/test/api';
+import { signIn, respond, json, params, writes, setOverrides } from '@/test/api';
 import { PATCH } from './route';
 import { POST as CANCEL } from './cancel/route';
 
@@ -73,6 +73,20 @@ describe('PATCH /api/job-separations/[id]', () => {
 });
 
 describe('POST /api/job-separations/[id]/cancel', () => {
+  it('cancelling is the delete permission (122): one Prepress person may, another may not', async () => {
+    signIn('Prepress'); respond(() => ({ data: ROW }));
+    expect((await cancel({ reason: 'Duplicate entry' })).status).toBe(200);
+
+    signIn('Prepress'); respond(() => ({ data: ROW }));
+    setOverrides([{ kind: 'feature', key: 'job_separation_delete', effect: 'deny' }]);
+    const res = await cancel({ reason: 'Duplicate entry' });
+    expect(res.status).toBe(403);
+    expect(writes(LINES)).toHaveLength(1); // only the first person's cancel
+    // …and still edits the line.
+    respond(() => ({ data: ROW }));
+    expect((await PATCH(json('/api/job-separations/row-1', 'PATCH', { remark: 'x' }), params({ id: 'row-1' }))).status).not.toBe(403);
+  });
+
   it('needs a reason', async () => {
     signIn('Prepress');
     expect((await cancel({ reason: '  ' })).status).toBe(400);

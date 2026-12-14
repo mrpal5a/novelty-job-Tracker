@@ -11,18 +11,12 @@
 import { redirect } from 'next/navigation';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getClaimsUser } from '@/lib/supabase/claims';
-import {
-  getDeptPermissions,
-  canDeptManageDispatchNotifications,
-  canDeptManagePartyContacts,
-  canDeptManageNotificationRecipients,
-} from '@/lib/constants/departments';
+import { getUserPermissions, canDeptManageDispatchNotifications, canDeptManagePartyContacts, canDeptManageNotificationRecipients, canDeptDelete } from '@/lib/constants/departments';
 import PendingDispatchNotifications from '@/components/admin/PendingDispatchNotifications';
 import DispatchHistory from '@/components/admin/DispatchHistory';
 import PartyContactsManager from '@/components/admin/PartyContactsManager';
 import NotificationRecipientsManager from '@/components/admin/NotificationRecipientsManager';
 import DispatchEmailTabs, { type DispatchTab, type DispatchTabId } from '@/components/admin/DispatchEmailTabs';
-import { deptKeyOf } from '@/lib/identity';
 
 export const dynamic = 'force-dynamic';
 
@@ -38,7 +32,7 @@ export default async function DispatchNotificationsPage({
 }) {
   const supabase = await createServerSupabaseClient();
   const user = await getClaimsUser(supabase);
-  const perms = await getDeptPermissions(deptKeyOf(user));
+  const perms = await getUserPermissions(user);
 
   const canQueue = canDeptManageDispatchNotifications(perms);
   const canTeam  = canDeptManageNotificationRecipients(perms);
@@ -97,10 +91,10 @@ export default async function DispatchNotificationsPage({
       <h1 className="text-[22px] leading-7 sm:text-[30px] sm:leading-9 font-semibold tracking-[-0.025em] text-brand-ink">Dispatch Emails</h1>
 
       <DispatchEmailTabs tabs={tabs} active={active}>
-        {active === 'queue'   && <PendingDispatchNotifications />}
-        {active === 'history' && <DispatchHistory />}
-        {active === 'parties' && <PartyContactsManager canEdit={canEditParties} />}
-        {active === 'team'    && <NotificationRecipientsManager />}
+        {active === 'queue'   && <PendingDispatchNotifications canDelete={canDeptDelete(perms, 'dispatch_emails')} />}
+        {active === 'history' && <DispatchHistory canDelete={canDeptDelete(perms, 'dispatch_emails')} />}
+        {active === 'parties' && <PartyContactsManager canEdit={canEditParties} canDelete={canDeptDelete(perms, 'party_contacts')} />}
+        {active === 'team'    && <NotificationRecipientsManager canDelete={canDeptDelete(perms, 'alert_recipients')} />}
       </DispatchEmailTabs>
     </div>
   );
