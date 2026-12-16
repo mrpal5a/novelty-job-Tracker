@@ -14,6 +14,7 @@ const SECTIONS = [
   { href: '/admin/permissions', label: 'Person permissions' },
   { href: '/admin/settings',    label: 'Settings' },
   { href: '/admin/activity',    label: 'Activity Log' },
+  { href: '/admin/recycle-bin', label: 'Recycle Bin' },
 ] as const;
 
 export default function AdminSectionNav() {

@@ -38,8 +38,11 @@ describe('buildNavGroups', () => {
 
 describe('buildAdminLinks', () => {
   it('is empty for a floor department', () => expect(buildAdminLinks(dept())).toEqual([]));
-  it('holds Team, Departments, Person permissions, Settings and the Activity Log for Admin', () => {
-    expect(buildAdminLinks(dept({ isSuperAdmin: true })).map((l) => l.label)).toEqual(['Team', 'Departments', 'Person permissions', 'Settings', 'Activity Log']);
+  it('holds Team, Departments, Person permissions, Settings, the Activity Log and the Recycle Bin for Admin', () => {
+    expect(buildAdminLinks(dept({ isSuperAdmin: true })).map((l) => l.label)).toEqual(['Team', 'Departments', 'Person permissions', 'Settings', 'Activity Log', 'Recycle Bin']);
+  });
+  it('keeps the Recycle Bin from a department that may delete', () => {
+    expect(buildAdminLinks(dept({ features: ['stock_edit', 'stock_delete'] }))).toEqual([]);
   });
 });
 

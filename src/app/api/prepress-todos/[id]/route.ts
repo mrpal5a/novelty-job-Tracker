@@ -4,7 +4,7 @@
 //        and/or toggle its "marked read" state (body: { task } and/or
 //        { read }). Marked-read just flags the row (shown green) — it
 //        stays in the list for the team to verify.
-// DELETE /api/prepress-todos/[id] — remove a task for good, whether
+// DELETE /api/prepress-todos/[id] — remove a task (to the Recycle Bin), whether
 //        because it was added by mistake or because it's read, verified,
 //        and done with. There is no separate "done" state to preserve
 //        beyond marked-read; deleting is the only way a row disappears.

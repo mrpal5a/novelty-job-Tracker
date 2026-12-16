@@ -1,6 +1,6 @@
 // src/app/api/stock/history/route.ts
 // ============================================================
-// DELETE /api/stock/history — permanently clear dispatched-out stock rows
+// DELETE /api/stock/history — clear dispatched-out stock rows to the Recycle Bin
 //                             (the history view). Live shelf stock is
 //                             never touched. Admin only.
 // ============================================================

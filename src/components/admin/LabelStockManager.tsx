@@ -308,7 +308,7 @@ export default function LabelStockManager({
             {confirmClear ? (
               <>
                 <span className="text-sm text-brand-danger">
-                  Permanently delete every dispatched-out entry? Stock on the shelf stays.
+                  Delete every dispatched-out entry? They stay in the Recycle Bin for 30 days. Stock on the shelf stays.
                 </span>
                 <Button intent="danger" size="sm" busy={clearing} onClick={clearHistory}>Clear history</Button>
                 <Button size="sm" onClick={() => setConfirmClear(false)} disabled={clearing}>Keep</Button>

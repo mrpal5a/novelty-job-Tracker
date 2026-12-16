@@ -3,7 +3,7 @@
 // The admin header's sections, grouped the way the floor thinks about them:
 // Dashboard, Job Separation, Production, Shade Cards, Stock, Dispatch, then
 // BOM, Follow-ups and Reports. Team, Departments, Settings and the Activity Log
-// sit behind the gear.
+// sit behind the gear, with the Recycle Bin.
 //
 // One function decides who sees what, so the header strip, the phone sheet,
 // the phone tab bar and Ctrl+K can never disagree. Permission gates mirror
@@ -13,7 +13,7 @@
 import type { LucideIcon } from 'lucide-react';
 import {
   BarChart3, Building2, ClipboardList, Contact, Cpu, Cylinder, Disc, History, LayoutDashboard, Package,
-  Palette, Printer, Scissors, Settings, SplitSquareHorizontal, Truck, UserCog, Users,
+  Palette, Printer, Scissors, Settings, SplitSquareHorizontal, Trash2, Truck, UserCog, Users,
 } from 'lucide-react';
 import {
   canDeptUseBOM,
@@ -143,6 +143,7 @@ export function buildAdminLinks(dept: DeptPermissions): NavLink[] {
       { href: '/admin/permissions', label: 'Person permissions', icon: UserCog },
       { href: '/admin/settings',    label: 'Settings',    icon: Settings },
       { href: '/admin/activity',    label: 'Activity Log', icon: History },
+      { href: '/admin/recycle-bin', label: 'Recycle Bin',  icon: Trash2 },
     ] : []),
   ];
 }

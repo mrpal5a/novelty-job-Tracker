@@ -442,8 +442,8 @@ export default function BomRequestsList({ canDecide, canManageStock, canDelete =
       {deleting && (
         <ConfirmModal
           title={`Delete ${deleting.ref}?`}
-          message="This removes the request for good. To keep the record, use Withdraw or Decline instead."
-          confirmLabel="Delete for good"
+          message="The request goes to the Recycle Bin, where Admin can restore it for 30 days. To keep the record, use Withdraw or Decline instead."
+          confirmLabel="Delete"
           tone="danger"
           onCancel={() => setDeleting(null)}
           onConfirm={() => {

@@ -2,7 +2,7 @@
 // ============================================================
 // GET /api/cron/artwork-cleanup — daily, 02:30 IST (vercel.json). Deletes
 // artwork files 90 days after their last use (180 while an order with that PM
-// code is open). What fails is tried again the next day. Protected by CRON_SECRET in the middleware.
+// code is open), and empties the Recycle Bin of what is past its 30 days. What fails is tried again the next day. Protected by CRON_SECRET in the middleware.
 // ============================================================
 
 import { NextResponse } from 'next/server';
@@ -12,6 +12,7 @@ import { allPages } from '@/lib/api/allPages';
 import { dispatchedPerLine } from '@/lib/api/dispatchedPerLine';
 import { ARTWORK_DAYS, expiredArtworks, openLines } from '@/lib/artwork';
 import { pmKey } from '@/lib/related';
+import { RECYCLE_DAYS } from '@/lib/recycleBin';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,6 +21,11 @@ type Line = { id: string; pm_code: string | null; quantity: number | null; cance
 
 export async function GET() {
   const db = createAdminClient();
+  // Already hidden by then, so a failure here waits for tomorrow.
+  const { error: binError } = await db.from('recycle_bin').delete()
+    .lt('deleted_at', new Date(Date.now() - RECYCLE_DAYS * 86_400_000).toISOString());
+  if (binError) console.error('[cron artwork-cleanup] recycle bin', binError);
+
   try {
     const cutoff = new Date(Date.now() - ARTWORK_DAYS * 86_400_000).toISOString();
     const stored = await allPages<Stored>((from, to) => db.from('plate_artworks')

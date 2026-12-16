@@ -9,7 +9,7 @@
 // Three actions per task: Edit fixes a typo without deleting and
 // retyping; Mark as read flags a task as actioned (card turns green)
 // without removing it, so the rest of the team can see and verify it;
-// Delete removes it for good, whether that's "added by mistake" or
+// Delete sends it to the Recycle Bin, whether that's "added by mistake" or
 // "read, verified, done" — both end the same way, so Delete keeps its
 // confirm step either way.
 
@@ -506,7 +506,7 @@ export default function PrepressTodoPanel({ canDelete = false }: { canDelete?: b
               onBlur={() => setConfirming((id) => (id === t.id ? null : id))}
               disabled={busyId === t.id}
               aria-label={`Confirm deleting "${t.task}"`}
-              title="Click again to permanently delete"
+              title="Click again to delete"
               className="inline-flex min-h-9 items-center justify-center whitespace-nowrap rounded-lg border border-red-300 bg-red-100 px-2.5 text-[11px] font-semibold text-red-800 transition-colors hover:bg-red-200 disabled:opacity-50"
             >
               Confirm

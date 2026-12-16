@@ -839,7 +839,7 @@ function DealFormModal({ deal, presetAccountId, accounts, canDelete, onClose, on
     {confirmingDelete && (
       <ConfirmModal
         title="Delete this enquiry?"
-        message="Its follow-up history goes with it. This can't be undone."
+        message="It goes to the Recycle Bin with its follow-up history. Admin can restore it for 30 days."
         tone="danger"
         confirmLabel="Delete"
         busy={busy}

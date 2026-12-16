@@ -319,7 +319,7 @@ export default function BomMaterialsManager({ canManage, canDelete = false }: Pr
                           <td className="px-3 py-1.5 text-right whitespace-nowrap">
                             {confirmDeleteId === m.id ? (
                               <div className="inline-flex items-center gap-1.5">
-                                <Button intent="danger" size="sm" busy={busy} onClick={() => remove(m)}>Delete for good</Button>
+                                <Button intent="danger" size="sm" busy={busy} onClick={() => remove(m)}>Delete</Button>
                                 <Button size="sm" onClick={() => setConfirmDeleteId(null)}>Keep</Button>
                               </div>
                             ) : (

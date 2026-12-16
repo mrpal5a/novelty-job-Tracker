@@ -119,6 +119,8 @@ export async function PATCH(request: NextRequest, { params }: Params) {
 
     if (updErr || !balance) {
       await admin.from('label_stock').delete().eq('id', split.id);
+      // Never really existed, so it mustn't be restorable as extra stock.
+      await admin.from('recycle_bin').delete().eq('table_name', 'label_stock').eq('row_id', split.id);
       return updErr
         ? NextResponse.json({ error: updErr.message }, { status: 500 })
         : NextResponse.json({ error: 'Stock changed meanwhile — reload and try again' }, { status: 409 });

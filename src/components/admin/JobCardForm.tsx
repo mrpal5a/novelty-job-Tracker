@@ -448,8 +448,8 @@ function CardEditor({ canManage, canEditPlates, canAccept, canDelete, canUnaccep
       {confirm === 'delete' && card && (
         <ConfirmModal title={`Delete job card ${number}?`} tone="danger" confirmLabel="Delete job card" busy={busy === 'delete'}
           message={card.card_number
-            ? `This can't be undone. Destroy any printed copy: ${number} becomes free for a new card. The order, plate, die and shade card stay, and the Activity Log keeps a record.`
-            : "This can't be undone. Only this draft goes: the order, plate, die and shade card stay."}
+            ? `Admin can restore it from the Recycle Bin for 30 days. Destroy any printed copy: ${number} becomes free for a new card. The order, plate, die and shade card stay, and the Activity Log keeps a record.`
+            : "Admin can restore it from the Recycle Bin for 30 days. Only this draft goes: the order, plate, die and shade card stay."}
           onCancel={() => setConfirm(null)}
           onConfirm={() => run('delete', async () => { await send(`/api/job-cards/${card.id}`, 'DELETE'); return null; }, 'Job card deleted')} />
       )}

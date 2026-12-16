@@ -120,7 +120,7 @@ export default function JobActionModals({ job, dept, actions }: Props) {
       {modal.type === 'delete' && (
         <ConfirmModal
           title={`Delete job ${job.po_number}?`}
-          message="This permanently removes the job and its history. This cannot be undone."
+          message="The job goes to the Recycle Bin with its history. Admin can restore it for 30 days."
           confirmLabel="Delete job"
           tone="danger"
           busy={actions.deleting}

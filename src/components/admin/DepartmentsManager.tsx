@@ -180,7 +180,7 @@ export default function DepartmentsManager() {
       {pendingDelete && (
         <ConfirmModal
           title={`Delete ${pendingDelete.display_name}?`}
-          message="Any user still assigned to this department will lose access at their next sign-in. This cannot be undone."
+          message="Any user still assigned to this department will lose access at their next sign-in. It can be restored from the Recycle Bin for 30 days."
           confirmLabel="Delete department"
           tone="danger"
           busy={deleting}

@@ -467,7 +467,7 @@ function AdminGear({ links, pathname, active }: { links: NavLink[]; pathname: st
         ref={btnRef}
         type="button"
         aria-label="Admin settings"
-        title="Team, departments and settings"
+        title="Team, departments, settings and Recycle Bin"
         aria-expanded={open}
         aria-controls={menuId}
         onClick={() => setOpen((o) => !o)}
