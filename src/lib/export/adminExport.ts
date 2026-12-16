@@ -26,7 +26,7 @@ import type {
 // growing table does not silently truncate the export.
 const PAGE_SIZE = 1000;
 
-async function fetchAll<T>(
+export async function fetchAll<T>(
   client:  SupabaseClient<any>,
   table:   string,
   orderBy: string,

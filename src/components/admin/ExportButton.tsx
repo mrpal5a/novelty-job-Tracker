@@ -1,14 +1,21 @@
 'use client';
 // src/components/admin/ExportButton.tsx
-// One-click download of the full data export (jobs + releases + runs).
+// One-click download of all the app's data: the linked Excel file the team can
+// work from while the app is down, or a ZIP of plain CSVs.
 
 import { useState } from 'react';
-import { Download } from 'lucide-react';
+import { Download, FileSpreadsheet } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { LoadingButton } from '@/components/ui/Loading';
 
-/** `menu` draws it as a row in the header's account menu. */
-export default function ExportButton({ variant = 'header' }: { variant?: 'header' | 'menu' }) {
+const FORMATS = {
+  xlsx: { label: 'Export to Excel', icon: FileSpreadsheet, title: 'One linked Excel file to keep working from if the app is down' },
+  zip:  { label: 'Export as CSV (zip)', icon: Download, title: 'Every list as its own CSV file' },
+} as const;
+
+/** A row in the header's account menu. */
+export default function ExportButton({ format }: { format: keyof typeof FORMATS }) {
+  const { label, icon: Icon, title } = FORMATS[format];
   const [busy, setBusy] = useState(false);
 
   async function handleExport() {
@@ -16,17 +23,17 @@ export default function ExportButton({ variant = 'header' }: { variant?: 'header
     setBusy(true);
 
     try {
-      const res = await fetch('/api/export');
+      const res = await fetch(`/api/export?format=${format}`);
 
       if (!res.ok) {
-        // The route answers with JSON on failure and a ZIP on success.
+        // The route answers with JSON on failure and the file on success.
         const data = await res.json().catch(() => null);
         toast.error(data?.error ?? 'Export failed. Please try again.');
         return;
       }
 
       const blob = await res.blob();
-      const name = res.headers.get('X-Export-Filename') ?? 'export.zip';
+      const name = res.headers.get('X-Export-Filename') ?? `export.${format}`;
 
       // Anchor + object URL — the only way to name a file that arrived
       // over fetch() rather than a direct navigation.
@@ -51,14 +58,12 @@ export default function ExportButton({ variant = 'header' }: { variant?: 'header
     <LoadingButton
       onClick={handleExport}
       loading={busy}
-      loadingStages={['Collecting jobs…', 'Adding releases…', 'Packing file…']}
-      title="Download all jobs, scheduled releases and print runs as CSV"
-      className={variant === 'menu'
-        ? 'flex min-h-11 w-full items-center justify-start gap-2.5 rounded-lg px-3 text-sm font-medium text-brand-ink transition-colors hover:bg-brand-surface-hover disabled:opacity-70'
-        : 'min-h-[44px] gap-1.5 rounded-lg border border-white/20 bg-white/10 px-3.5 text-xs font-medium text-white/85 transition-colors hover:bg-white/[0.16] hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/60 disabled:opacity-70'}
+      loadingStages={['Collecting records…', 'Linking pages…', 'Packing file…']}
+      title={title}
+      className="flex min-h-11 w-full items-center justify-start gap-2.5 rounded-lg px-3 text-sm font-medium text-brand-ink transition-colors hover:bg-brand-surface-hover disabled:opacity-70"
     >
-      <Download className="h-4 w-4" aria-hidden="true" />
-      {variant === 'menu' ? 'Export all data' : 'Export'}
+      <Icon className="h-4 w-4" aria-hidden="true" />
+      {label}
     </LoadingButton>
   );
 }

@@ -1,8 +1,9 @@
 // src/app/api/export/route.ts
 // ============================================================
 // GET /api/export — one-click "download everything" for the admin panel.
-// Returns a ZIP of every substantive dataset in the app as its own CSV —
-// see buildExportFiles in lib/export/adminExport.ts for the full list.
+// ?format=xlsx: one linked Excel file the team can work from while the app
+// is down (lib/export/backupWorkbook.ts). Otherwise a ZIP of CSVs, one per
+// dataset (buildExportFiles in lib/export/adminExport.ts).
 // ============================================================
 
 import { NextResponse } from 'next/server';
@@ -11,6 +12,7 @@ import { getClaimsUser } from '@/lib/supabase/claims';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getUserPermissions, canDeptExportData } from '@/lib/constants/departments';
 import { buildExportFiles } from '@/lib/export/adminExport';
+import { buildBackup, readBackup } from '@/lib/export/backupWorkbook';
 import { createZip } from '@/lib/export/zip';
 import { getBranding, slugify } from '@/lib/branding';
 
@@ -19,7 +21,25 @@ export const runtime = 'nodejs';
 // Always a fresh dump; never serve a cached archive.
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
+const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+function download(file: Buffer, filename: string, type: string) {
+  return new NextResponse(new Uint8Array(file), {
+    status: 200,
+    headers: {
+      'Content-Type':        type,
+      'Content-Disposition': `attachment; filename="${filename}"`,
+      'Content-Length':      String(file.length),
+      'Cache-Control':       'no-store',
+      // Lets the browser read the filename off the response when the
+      // download is triggered from fetch() rather than a plain link.
+      'X-Export-Filename':   filename,
+      'Access-Control-Expose-Headers': 'X-Export-Filename',
+    },
+  });
+}
+
+export async function GET(request: Request) {
   const supabase = await createServerSupabaseClient();
 
   const user = await getClaimsUser(supabase);
@@ -46,32 +66,27 @@ export async function GET() {
   try {
     // Service-role read: the export is a deliberate full dump, so it must
     // not be narrowed by the caller's row-level visibility.
-    const { files, counts } = await buildExportFiles(createAdminClient());
-
+    const client   = createAdminClient();
     const branding = await getBranding();
     const now      = new Date();
     const istDay   = now.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
-    const filename = `${slugify(branding.shortName)}-export-${istDay}.zip`;
-    const zip      = createZip(files, now);
+    const name     = slugify(branding.shortName);
+
+    if (new URL(request.url).searchParams.get('format') === 'xlsx') {
+      const { file, records } = buildBackup(await readBackup(client), branding.name, now);
+      console.log(`[GET /api/export] ${perms.key} exported the Excel file (${records} records, ${file.length} bytes)`);
+      return download(file, `${name}-offline-${istDay}.xlsx`, XLSX);
+    }
+
+    const { files, counts } = await buildExportFiles(client);
+    const zip = createZip(files, now);
 
     console.log(
       `[GET /api/export] ${perms.key} exported ${files.length} files ` +
       `(${JSON.stringify(counts)}, ${zip.length} bytes)`
     );
 
-    return new NextResponse(new Uint8Array(zip), {
-      status: 200,
-      headers: {
-        'Content-Type':        'application/zip',
-        'Content-Disposition': `attachment; filename="${filename}"`,
-        'Content-Length':      String(zip.length),
-        'Cache-Control':       'no-store',
-        // Lets the browser read the filename off the response when the
-        // download is triggered from fetch() rather than a plain link.
-        'X-Export-Filename':   filename,
-        'Access-Control-Expose-Headers': 'X-Export-Filename',
-      },
-    });
+    return download(zip, `${name}-export-${istDay}.zip`, 'application/zip');
   } catch (err) {
     console.error('[GET /api/export]', err);
     return NextResponse.json({ error: 'Export failed' }, { status: 500 });

@@ -518,7 +518,7 @@ function AccountMenu({ userName, displayName, canExport, onLogout, pathname }: {
           <div className="border-t border-brand-line-soft pt-1">
             {/* Full-database export — Admin only; GET /api/export is the real gate.
                 The menu stays open while it runs so its progress stays visible. */}
-            {canExport && <ExportButton variant="menu" />}
+            {canExport && <><ExportButton format="xlsx" /><ExportButton format="zip" /></>}
             <button
               type="button"
               onClick={onLogout}
