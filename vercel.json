@@ -11,7 +11,11 @@
     },
     {
       "path": "/api/cron/drive-backup",
-      "schedule": "30 8,17 * * *"
+      "schedule": "30 8 * * *"
+    },
+    {
+      "path": "/api/cron/drive-backup",
+      "schedule": "30 17 * * *"
     }
   ]
 }
