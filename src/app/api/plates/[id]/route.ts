@@ -1,5 +1,6 @@
 // src/app/api/plates/[id]/route.ts
 // ============================================================
+// GET    /api/plates/[id] — who last changed the plate, and when
 // PATCH  /api/plates/[id] — correct any field on a plate record
 // DELETE /api/plates/[id] — remove a plate record outright
 //                           Prepress or Admin only.
@@ -12,6 +13,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { getUserPermissions, canDeptManageDiesPlates } from '@/lib/constants/departments';
 import { colorsFrom, layoutFrom } from '@/lib/plateDie';
 import { refuseDelete } from '@/lib/api/deleteGate';
+import { lastChangeResponse } from '@/lib/api/lastChange';
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -29,6 +31,10 @@ const TEXT_FIELDS = [
 ] as const;
 
 const INT_FIELDS = ['cylinder', 'label_per_round', 'total_colors'] as const;
+
+export async function GET(_request: NextRequest, { params }: Params) {
+  return lastChangeResponse('plates', (await params).id);
+}
 
 export async function PATCH(request: NextRequest, { params }: Params) {
   const { id } = await params;

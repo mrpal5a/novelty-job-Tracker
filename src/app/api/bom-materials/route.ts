@@ -17,6 +17,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { allPages } from '@/lib/api/allPages';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getClaimsUser } from '@/lib/supabase/claims';
+import { compareValues } from '@/lib/sort';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getUserPermissions, canDeptUseBOM, canDeptDecideBOM, canDeptSeeMaterialRates } from '@/lib/constants/departments';
 import { withoutRates } from '@/lib/bom';
@@ -81,6 +82,8 @@ export async function GET(_request: NextRequest) {
     return seeRates ? row : withoutRates(row);
   });
 
+  // Numbers count: 80 GSM before 120 GSM.
+  materials.sort((a, b) => compareValues(a.name, b.name, 'text'));
   return NextResponse.json({ materials });
 }
 

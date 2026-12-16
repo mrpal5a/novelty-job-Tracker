@@ -9,14 +9,16 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { cn, formatAdminDate, formatNumericDate } from '@/lib/utils';
 import { StateChip } from '@/components/ui/StateChip';
-import { layoutPair, materialKey, sameMaterial, type DieUps } from '@/lib/plateDie';
+import { dieGapLabel, layoutPair, materialKey, sameMaterial, type DieUps } from '@/lib/plateDie';
 import type { Die, FlatbedDie } from '@/lib/types';
 import { STATUS_DOT, STATUS_LABEL } from './DieDetailModal';
+import { useLastModified } from './useLastModified';
 
 const CARD_W = 300;
 const GAP = 10;
 
 function DieFacts({ die }: { die: Die }) {
+  const modifiedBy = useLastModified('dies', die);
   const facts: [string, string | number | null, boolean?][] = [
     ['Location', die.location],
     ['Serial no', die.serial_no?.toUpperCase() ?? null, true],
@@ -29,7 +31,7 @@ function DieFacts({ die }: { die: Die }) {
     ['Height', layoutPair(die.across_ups, die.across_gap), true],
     ['Width', layoutPair(die.around_ups, die.around_gap), true],
     ['Added', formatAdminDate(die.created_at), true],
-    ['Added by', die.created_by],
+    ['Last modified by', modifiedBy],
   ];
   return (
     <>
@@ -173,12 +175,9 @@ export default function DiePicker({ found, material, value, linked, onPick }: Pr
                     {d.status !== 'IN USE' && <StateChip label={STATUS_LABEL[d.status] ?? d.status} dot={STATUS_DOT[d.status]} className="text-xs" />}
                   </span>
                   <span className="block text-xs text-[var(--glass-muted)] break-words">
-                    {[note !== 'Material not recorded' && d.material, d.ups != null && `${d.ups} ups`].filter(Boolean).join(' · ')}
-                    {note && (
-                      <span className={cn('font-semibold', note === 'Same material' && 'text-emerald-800')}>
-                        {(d.material && note !== 'Material not recorded') || d.ups != null ? ' · ' : ''}{note}
-                      </span>
-                    )}
+                    <span className="font-semibold text-[var(--glass-ink)]">{dieGapLabel(d)}</span>
+                    {[note !== 'Material not recorded' && d.material, d.ups != null && `${d.ups} ups`].filter(Boolean).map((v) => ` · ${v}`)}
+                    {note && <span className={cn('font-semibold', note === 'Same material' && 'text-emerald-800')}> · {note}</span>}
                   </span>
                 </span>
               </Row>
@@ -195,7 +194,7 @@ export default function DiePicker({ found, material, value, linked, onPick }: Pr
   );
 }
 
-/** Flatbed dies of the plate's size, either way round: location, size, ups. */
+/** Flatbed dies of the plate's size, either way round: location, gap, size, ups. */
 export function FlatbedDiePicker({ found, value, linked, onPick }: {
   found: FlatbedDie[];
   value: string;           // flatbed_die_id, '' when not linked
@@ -218,7 +217,8 @@ export function FlatbedDiePicker({ found, value, linked, onPick }: {
               {d.id === value && !inList && <span className="text-xs text-amber-800">Other size</span>}
             </span>
             <span className="block font-mono text-xs text-[var(--glass-muted)] break-words">
-              {[`${d.length ?? '—'} × ${d.width ?? '—'} mm`, `${d.ups ?? '—'} ups`].join(' · ')}
+              <span className="font-sans font-semibold text-[var(--glass-ink)]">{dieGapLabel(d)}</span>
+              {` · ${d.length ?? '—'} × ${d.width ?? '—'} mm · ${d.ups ?? '—'} ups`}
             </span>
           </span>
         </Row>

@@ -51,6 +51,9 @@ const PLATE_SORT_COLUMNS = new Set([
   'plate_id', 'party', 'pm_code', 'item_name', 'across_size', 'cylinder',
   'label_per_round', 'location', 'plate_date', 'created_at',
 ]);
+// Text columns holding numbers sort by a computed field that counts
+// (migration 123), so location 2 comes before 10.
+const COUNTED = new Set(['plate_id', 'pm_code', 'item_name', 'across_size', 'location']);
 
 // ── GET ───────────────────────────────────────────────────────
 export async function GET(request: NextRequest) {
@@ -103,7 +106,7 @@ export async function GET(request: NextRequest) {
       else query = query.or(orContains(['party', 'pm_code', 'item_name', 'plate_id'], search));
     }
     if (sizeA || sizeB) query = query.or(orSizePair(['across_size', 'around_size'], sizeA, sizeB));
-    return query.order(sort, { ascending, nullsFirst: !ascending }).order('id').range(from, to);
+    return query.order(COUNTED.has(sort) ? `${sort}_sort` : sort, { ascending, nullsFirst: !ascending }).order('id').range(from, to);
   };
 
   try {

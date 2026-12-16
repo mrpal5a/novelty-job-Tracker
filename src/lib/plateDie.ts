@@ -10,6 +10,7 @@
 import type { Die, DieLayout, FlatbedDie, Plate } from '@/lib/types';
 import { repeatLengthMm } from '@/lib/cylinders';
 import { METER, ceilWhole } from '@/lib/meterCalculator';
+import { formatAdminDate } from '@/lib/utils';
 
 export const LAYOUT_KEYS = ['around_ups', 'around_gap', 'across_ups', 'across_gap'] as const;
 
@@ -90,6 +91,16 @@ export function flatbedDiesFor(dies: FlatbedDie[], sizeA: string, sizeB: string)
   return a === null || b === null ? [] : dies.filter((d) => sameSize(d, a, b));
 }
 
+// The gap as a list row words it, to tell dies of one size apart. A roto die
+// has a height (across) gap in mm; a flatbed die one typed gap: "5", "5 MM", "N/A".
+export function dieGapLabel(die: Pick<Die, 'across_gap'> | Pick<FlatbedDie, 'gap'>): string {
+  if ('across_gap' in die) return die.across_gap != null ? `Height gap ${die.across_gap} mm` : 'Height gap not recorded';
+  const gap = die.gap?.trim();
+  if (!gap) return 'Gap not recorded';
+  const size = /^([\d.]+)\s*(mm)?$/i.exec(gap);
+  return `Gap ${size ? `${size[1]} mm` : gap}`;
+}
+
 // Pick-list for a free-text die column: the spellings already in use, most
 // common first. One-offs are left out so typos ("SQAURE") aren't offered back.
 export function commonValues(dies: Die[], key: 'material' | 'corner' | 'shape', min = 2): string[] {
@@ -153,4 +164,13 @@ export function colorBoxes(saved: (string | null)[] | null | undefined): string[
 export function colorsFrom(raw: unknown): (string | null)[] | null {
   if (!Array.isArray(raw) || raw.length === 0) return null;
   return raw.slice(0, MAX_COLORS).map((c) => (typeof c === 'string' ? c.trim() || null : null));
+}
+
+export type LastChange = { by: string; at: string };
+
+// Who last changed a plate or die. With no logged change, one saved well after
+// it was added was changed by someone the log doesn't name.
+export function lastModifiedLabel(record: Pick<Plate, 'created_at' | 'updated_at'>, last: LastChange | null | undefined): string {
+  if (last) return `${last.by} · ${formatAdminDate(last.at)}`;
+  return Date.parse(record.updated_at) - Date.parse(record.created_at) > 60_000 ? 'Not recorded' : 'Not modified yet';
 }

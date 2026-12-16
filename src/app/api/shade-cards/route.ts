@@ -31,6 +31,9 @@ const SORTABLE = new Set([
   'updated_at', 'prepared_date', 'approval_date', 'status',
   'product_name', 'shade_card_number', 'pm_code', 'making_status',
 ]);
+const SORT_AS: Record<string, string> = {
+  shade_card_number: 'shade_card_no', product_name: 'product_name_sort', pm_code: 'pm_code_sort',
+};
 
 function optionalText(value: unknown): string | null {
   return typeof value === 'string' ? value.trim() || null : null;
@@ -122,9 +125,9 @@ export async function GET(request: NextRequest) {
     if (to)   query = query.lte('prepared_date', to);
     if (createdFrom) query = query.gte('created_at', createdFrom);
     // Shade # is text in the table; shade_card_no (migration 117) is it as a
-    // number, so 2 comes before 10. id last so paging never skips or repeats.
+    // number, so 2 comes before 10; the _sort fields (123) do it for text. id last so paging never skips or repeats.
     return query
-      .order(sort === 'shade_card_number' ? 'shade_card_no' : sort, { ascending, nullsFirst: false })
+      .order(SORT_AS[sort] ?? sort, { ascending, nullsFirst: false })
       .order('id', { ascending: true });
   };
 

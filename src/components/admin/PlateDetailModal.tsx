@@ -13,16 +13,18 @@ import { Button } from '@/components/ui/Button';
 import { ModalShell } from './modals';
 import RelatedRecords from './RelatedRecords';
 import { DieHover } from './DiePicker';
+import { useLastModified } from './useLastModified';
 import type { Die, Plate } from '@/lib/types';
 import { dieListQuery, flatbedDieListQuery } from '@/lib/listQueries';
 import { dieItem } from '@/lib/related';
-import { FORMS, dieUpsFor, flatbedDiesFor, layoutPair, sameMaterial } from '@/lib/plateDie';
+import { FORMS, dieGapLabel, dieUpsFor, flatbedDiesFor, layoutPair, sameMaterial } from '@/lib/plateDie';
 
 type MatchedDie = {
   id: string;
   kind: 'Roto' | 'Flatbed';
   die?: Die;          // roto: its record, shown on hover
   location: string | null;
+  gap: string;
   detail: (string | number | false | null)[];
   status: 'Damaged' | 'Extra' | null;
   linked?: boolean;   // the die this plate is linked to
@@ -55,12 +57,14 @@ export default function PlateDetailModal({ plate, plateIds, onClose, onEdit, onD
   const linkedDie = rotoQuery.data?.find((d) => d.id === plate.die_id);
   const flatbedMatches = flatbedDiesFor(flatbedQuery.data ?? [], across, around);
   const linkedFlatbed = flatbedQuery.data?.find((d) => d.id === plate.flatbed_die_id);
+  const modifiedBy = useLastModified('plates', plate);
   const dies: MatchedDie[] = [
     ...(linkedDie ? [linkedDie, ...roto.dies.filter((d) => d.id !== linkedDie.id)] : roto.dies).map((d) => ({
       id: d.id,
       kind: 'Roto' as const,
       die: d,
       location: d.location,
+      gap: dieGapLabel(d),
       detail: [d.serial_no, d.job_name, d.material, sameMaterial(d.material, plate.material) && 'Same material', d.ups != null && `${d.ups} ups`],
       status: d.status === 'DAMAGE' ? 'Damaged' as const : d.status === 'EXTRA' ? 'Extra' as const : null,
       linked: d.id === plate.die_id,
@@ -70,6 +74,7 @@ export default function PlateDetailModal({ plate, plateIds, onClose, onEdit, onD
       id: d.id,
       kind: 'Flatbed' as const,
       location: d.location,
+      gap: dieGapLabel(d),
       detail: [`${d.length} × ${d.width} mm`, d.ups != null && `${d.ups} ups`, d.shape],
       status: null,
       linked: d.id === plate.flatbed_die_id,
@@ -140,7 +145,7 @@ export default function PlateDetailModal({ plate, plateIds, onClose, onEdit, onD
             <Detail label="Height" value={layoutPair(plate.across_ups, plate.across_gap)} mono />
             <Detail label="Plate date" value={plate.plate_date ? formatNumericDate(plate.plate_date) : null} mono />
             <Detail label="Added" value={formatAdminDate(plate.created_at)} mono />
-            <Detail label="Added by" value={plate.created_by} />
+            <Detail label="Last modified by" value={modifiedBy} />
           </dl>
 
           <section className="pt-4 border-t border-black/[0.08]">
@@ -220,7 +225,8 @@ function DieRow({ d }: { d: MatchedDie }) {
           Location: {d.location || 'not recorded'}
         </span>
         <span className="block text-xs text-[var(--glass-muted)] break-words">
-          {d.detail.filter(Boolean).join(' · ')}
+          <span className="font-semibold text-[var(--glass-ink)]">{d.gap}</span>
+          {d.detail.filter(Boolean).map((v) => ` · ${v}`)}
           {d.linked && <span className="ml-1 font-semibold text-emerald-700">· Linked</span>}
           {d.status && (
             <span className={cn('ml-1 font-semibold', d.status === 'Damaged' ? 'text-red-700' : 'text-amber-700')}>

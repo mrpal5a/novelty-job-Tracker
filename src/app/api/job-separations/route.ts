@@ -61,6 +61,9 @@ const JOB_SEPARATION_SORT_COLUMNS = new Set([
   'party', 'po_no', 'po_date', 'pm_code', 'material_name', 'quantity', 'unit',
   'job_status', 'rate', 'order_value', 'aw_send_to', 'created_at',
 ]);
+// Text holding numbers: ordered by a computed field that counts, 2 before 10
+// (migration 123), the order the page gives the rows it has loaded.
+const COUNTED = new Set(['po_no', 'pm_code', 'material_name']);
 
 export async function GET(request: NextRequest) {
   const supabase = await createServerSupabaseClient();
@@ -165,7 +168,7 @@ export async function GET(request: NextRequest) {
   const all: { id: string }[] = [];
   for (let from = 0; from <= limit; from += SLICE) {
     let ordered = admin.from('job_separations').select('*');
-    if (sortColumn) ordered = ordered.order(sortColumn, { ascending: sortAsc, nullsFirst: false });
+    if (sortColumn) ordered = ordered.order(COUNTED.has(sortColumn) ? `${sortColumn}_sort` : sortColumn, { ascending: sortAsc, nullsFirst: false });
     // created_at then id: ties (many rows share a status) never straddle slices.
     ordered = ordered.order('created_at', { ascending: sortColumn ? sortAsc : false }).order('id');
     const { data, error } = await applyFilters(ordered).range(from, Math.min(from + SLICE - 1, limit));

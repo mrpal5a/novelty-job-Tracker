@@ -1,5 +1,6 @@
 // src/app/api/dies/[id]/route.ts
 // ============================================================
+// GET    /api/dies/[id] — who last changed the die, and when
 // PATCH  /api/dies/[id] — correct a die record. Prepress or Admin.
 // DELETE /api/dies/[id] — remove one outright. Prepress or Admin.
 //
@@ -16,6 +17,7 @@ import { getUserPermissions, canDeptManageDiesPlates } from '@/lib/constants/dep
 import { DIE_STATUSES } from '@/lib/types';
 import { layoutFrom } from '@/lib/plateDie';
 import { refuseDelete } from '@/lib/api/deleteGate';
+import { lastChangeResponse } from '@/lib/api/lastChange';
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -43,6 +45,10 @@ async function denyWrite(): Promise<NextResponse | null> {
   }
 
   return null;
+}
+
+export async function GET(_request: NextRequest, { params }: Params) {
+  return lastChangeResponse('dies', (await params).id);
 }
 
 export async function PATCH(request: NextRequest, { params }: Params) {

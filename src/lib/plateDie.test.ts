@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { dieUpsFor, commonValues, flatbedDiesFor, layoutFrom, widthGapMm, labelsPerRound, metresFromPlates, colorBoxes, colorsFrom } from './plateDie';
+import { dieGapLabel, dieUpsFor, commonValues, flatbedDiesFor, lastModifiedLabel, layoutFrom, widthGapMm, labelsPerRound, metresFromPlates, colorBoxes, colorsFrom } from './plateDie';
 import type { Die, FlatbedDie, Plate } from '@/lib/types';
 
 const die = (length: string, width: string, cylinder: number, ups: number | null, status = 'IN USE') =>
@@ -51,6 +51,15 @@ describe('flatbed dies for a plate', () => {
     const dies = [fb('a', '60', '146'), fb('b', '146.4', '60'), fb('c', '60', '1460'), fb('d', '61', '146')];
     expect(flatbedDiesFor(dies, '60', '146').map((d) => d.id)).toEqual(['a', 'b']);
     expect(flatbedDiesFor(dies, '', '146')).toEqual([]);
+  });
+});
+
+describe('gap on a die row', () => {
+  it('words roto and flatbed gaps, 0 and blanks included', () => {
+    expect([7.4, 0, null].map((across_gap) => dieGapLabel({ across_gap }))).toEqual(
+      ['Height gap 7.4 mm', 'Height gap 0 mm', 'Height gap not recorded']);
+    expect(['5', '5 MM', 'N/A', ' ', null].map((gap) => dieGapLabel({ gap }))).toEqual(
+      ['Gap 5 mm', 'Gap 5 mm', 'Gap N/A', 'Gap not recorded', 'Gap not recorded']);
   });
 });
 
@@ -125,5 +134,16 @@ describe('plate colours', () => {
     expect(colorsFrom(Array(20).fill('X'))).toHaveLength(12);
     expect(colorsFrom([])).toBeNull();
     expect(colorsFrom('CYAN')).toBeNull();
+  });
+});
+
+describe('last modified by', () => {
+  const at = '2026-12-01T06:00:00Z';
+  it('names the person and the time in IST', () => {
+    expect(lastModifiedLabel({ created_at: at, updated_at: at }, { by: 'asha', at: '2026-12-14T09:15:00Z' })).toBe('asha · 14-12-2026, 02:45 PM');
+  });
+  it('tells a plate never changed from one whose change was not logged', () => {
+    expect(lastModifiedLabel({ created_at: at, updated_at: at }, null)).toBe('Not modified yet');
+    expect(lastModifiedLabel({ created_at: at, updated_at: '2026-12-02T06:00:00Z' }, null)).toBe('Not recorded');
   });
 });

@@ -10,6 +10,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getClaimsUser } from '@/lib/supabase/claims';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { compareValues } from '@/lib/sort';
 import { getUserPermissions, canDeptManageJobSeparation } from '@/lib/constants/departments';
 
 export async function GET() {
@@ -19,7 +20,8 @@ export async function GET() {
 
   const { data, error } = await supabase.from('materials').select('id, name').order('name');
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json({ materials: data ?? [] });
+  // 80 GSM before 120 GSM, which the database's letter order gets wrong.
+  return NextResponse.json({ materials: (data ?? []).sort((a, b) => compareValues(a.name, b.name, 'text')) });
 }
 
 export async function POST(request: NextRequest) {
