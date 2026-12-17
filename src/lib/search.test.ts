@@ -4,7 +4,7 @@
 // millimetre, whether the stored value or the search carries decimals.
 
 import { describe, expect, it } from 'vitest';
-import { containsPattern, correctQuery, editDistance, exactFieldRegex, nameMatches, onSearchText, orContains, orMatch, orSizePair, parseSizePair, searchTerms, sizePatterns, startsFirst } from './search';
+import { containsPattern, correctQuery, editDistance, exactFieldRegex, findOptions, nameMatches, onSearchText, orContains, orMatch, orSizePair, parseSizePair, searchTerms, settlePick, sizePatterns, startsFirst } from './search';
 
 describe('searchTerms', () => {
   it('squashes case, spaces and punctuation, phrase and words alike', () => {
@@ -202,5 +202,34 @@ describe('correctQuery', () => {
 
   it('gives a tie to the commoner word (vocab is most-used first)', () => {
     expect(correctQuery('labelz', ['labels', 'labela'])).toBe('labels');
+  });
+});
+
+describe('SearchSelect options', () => {
+  const list = [
+    { value: 'a', name: 'CHROMO BMB1450', note: ' · ₹12/m²' },
+    { value: 'b', name: 'BMB1450' },
+    { value: 'c', name: 'PP WHITE', note: ' · ₹14.50/m²' },
+    { value: 'd', name: 'PP' },
+  ];
+  const found = (q: string) => findOptions(list, q).map((o) => o.value);
+
+  it('any part of the name, names starting with it first, never the note', () => {
+    expect(found('')).toEqual(['a', 'b', 'c', 'd']);
+    expect(found('bmb 14')).toEqual(['b', 'a']);
+    expect(found('1450')).toEqual(['a', 'b']);
+    expect(found('zzz')).toEqual([]);
+  });
+  it('half-typed keeps the saved value; only emptying clears it', () => {
+    expect(settlePick(list, 'bm', 'c')).toBe('c');
+    expect(settlePick(list, 'zzz', 'c')).toBe('c');
+    expect(settlePick(list, '  ', 'c')).toBe('');
+  });
+  it('a full name picks it, with or without its note', () => {
+    expect(settlePick(list, ' pp ', 'a')).toBe('d');
+    expect(settlePick(list, 'PP WHITE · ₹14.50/m²', 'a')).toBe('c');
+  });
+  it('an entry with no value of its own (the job card’s first choice) can be typed back', () => {
+    expect(settlePick([{ value: '', name: 'PET' }, ...list], 'pet', 'a')).toBe('');
   });
 });

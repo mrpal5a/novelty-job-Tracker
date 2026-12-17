@@ -43,6 +43,32 @@ export function findParties<T extends { name: string }>(parties: T[], q: string,
   return t ? startsFirst(parties.filter((p) => nameMatches(p.name, t)), t).slice(0, limit) : [];
 }
 
+/** One entry of a SearchSelect. `note` is shown after the name but never
+ *  searched: a rate of 14.50 must not answer a search for 1450. */
+export type PickOption = { value: string; name: string; note?: string };
+
+export const optionLabel = (o: PickOption) => o.name + (o.note ?? '');
+
+/** The entries to offer for what's typed; nothing typed, the whole list. */
+export function findOptions(options: PickOption[], q: string): PickOption[] {
+  const t = q.trim();
+  return t ? startsFirst(options.filter((o) => nameMatches(o.name, t)), t) : options;
+}
+
+/** The entry typed out in full, ignoring case. */
+export function exactOption(options: PickOption[], typed: string): PickOption | undefined {
+  const t = typed.trim().toLowerCase();
+  return options.find((o) => o.name.trim().toLowerCase() === t || optionLabel(o).trim().toLowerCase() === t);
+}
+
+/** The value a SearchSelect is left with when someone types and moves on
+ *  without picking: emptied clears it, a full name picks it, and anything
+ *  half-typed keeps what was there, so a search never wipes a saved value. */
+export function settlePick(options: PickOption[], typed: string, value: string): string {
+  if (!typed.trim()) return '';
+  return exactOption(options, typed)?.value ?? value;
+}
+
 /**
  * Patterns for a size (a die's length or width) — matched on the whole
  * millimetre, ignoring anything after the decimal point, so 210 and 210.84

@@ -8,7 +8,7 @@
 // can have several. An issued card is shown as it was frozen.
 // ============================================================
 
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -21,7 +21,8 @@ import { ConfirmModal, PromptModal } from '@/components/admin/modals';
 import JobCardSheet, { JobCardPrint } from '@/components/admin/JobCardSheet';
 import PlateFinder from '@/components/admin/PlateFinder';
 import ArtworkBox from '@/components/admin/ArtworkBox';
-import { listName } from '@/components/admin/MaterialSelect';
+import { listName, NO_MATERIAL } from '@/components/admin/MaterialSelect';
+import SearchSelect from '@/components/ui/SearchSelect';
 import { inkColor } from '@/lib/pantone';
 import { useMaterials, useParties } from '@/hooks/useReferenceData';
 import { colorBoxes, DIRECTIONS, FORMS, MAX_COLORS } from '@/lib/plateDie';
@@ -183,7 +184,7 @@ function CardEditor({ canManage, canEditPlates, canAccept, canDelete, canUnaccep
   const number = card
     ? cardNumberOf(line.sr_no, card, sources.cards.length)
     : isNew ? input.manual?.number || 'New job card' : `${line.sr_no ?? ''}${isExtra ? `-${Math.max(0, ...sources.cards.map((c) => c.part)) + 1}` : ''}`;
-  const materialNames = (materialsQuery.data ?? []).map((m) => m.name); // Prepress's material list
+  const materialNames = useMemo(() => (materialsQuery.data ?? []).map((m) => m.name), [materialsQuery.data]); // Prepress's material list
   // A plate with no material learns it from the card: a pick or the last card's, never a suggestion.
   const newMaterial = canEditPlates && basePlate && !basePlate.material?.trim() && (d.material.source === 'picked' || d.material.source === 'last_card')
     ? listName(materialNames, d.material.value) : null;
@@ -556,7 +557,7 @@ function Typed({ label, f, onCommit, type = 'text', wide, optional, list, action
   );
 }
 
-/** The material, picked from Prepress's material list. The first choice fills
+/** The material, searched for in Prepress's material list. The first choice fills
  *  itself; another holds for this card only, unless the plate has none. A
  *  value not on the list shows as "not in material list". */
 function MaterialBox({ f, auto, picked, toPlate, names, onPick }: {
@@ -564,18 +565,21 @@ function MaterialBox({ f, auto, picked, toPlate, names, onPick }: {
   f: Field<string>; auto: Field<string>; picked: string | null; names: string[]; onPick: (v: string | null) => void;
 }) {
   const filled = auto.source === 'suggested' ? null : auto.value;
-  const off = (v: string | null) => (v && !listName(names, v) ? ' (not in material list)' : '');
   const shown = f.value && !listName(names, f.value) ? f.value : null;
+  const options = useMemo(() => {
+    const entry = (value: string, name: string) => ({ value, name, note: listName(names, name) ? '' : ' (not in material list)' });
+    return [
+      ...(filled ? [entry('', filled)] : []), // the first choice: nothing picked on the card
+      ...(picked && !listName(names, picked) ? [entry(picked, picked)] : []),
+      ...names.filter((n) => n !== filled || n === picked).map((n) => ({ value: n, name: n })),
+    ];
+  }, [names, filled, picked]);
   return (
     <div className="min-w-0 sm:col-span-2">
       <label className="block">
         <Label needs={(!picked && !filled) || !!shown}>Material (substrate)</Label>
-        <select className={boxCls} value={picked ? listName(names, picked) ?? picked : ''}
-          onChange={(e) => onPick(e.target.value || null)}>
-          <option value="">{filled ? `${filled}${off(filled)}` : 'Pick the material'}</option>
-          {picked && !listName(names, picked) && <option value={picked}>{picked}{off(picked)}</option>}
-          {names.filter((n) => n !== filled || n === picked).map((n) => <option key={n} value={n}>{n}</option>)}
-        </select>
+        <SearchSelect className={boxCls} options={options} value={picked ? listName(names, picked) ?? picked : ''}
+          onChange={(v) => onPick(v || null)} placeholder="Search material" emptyText={NO_MATERIAL} />
       </label>
       <Note>{picked && filled && picked !== filled ? `Picked for this card. The first choice goes back to ${filled}` : sourceNote(f)}</Note>
       {shown && <Note>{`${shown} is not on the material list. Pick one, or ask Prepress to add it.`}</Note>}

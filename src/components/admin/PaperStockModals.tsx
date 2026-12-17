@@ -9,7 +9,7 @@
 //   AdjustRollModal   — set one roll's remaining metres to what's actually
 //                       on it (recount, damage, write-off), with a reason.
 
-import { useId, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { cn } from '@/lib/utils';
@@ -18,6 +18,7 @@ import type { BomMaterial, PaperRoll } from '@/lib/types';
 import { Button } from '@/components/ui/Button';
 import { ModalShell } from './modals';
 import { WithExample } from '@/components/ui/FieldAffix';
+import SearchSelect from '@/components/ui/SearchSelect';
 
 export type ReceivePrefill = {
   material_id?:       string;
@@ -71,7 +72,8 @@ export function ReceiveRollsModal({
   const orderMode = !!prefill?.order_id;
   const ordered = prefill?.ordered_meter ?? null;
 
-  const options = materials.filter((m) => m.is_active || m.id === materialId);
+  const options = useMemo(() => materials.filter((m) => m.is_active || m.id === materialId)
+    .map((m) => ({ value: m.id, name: `${m.name}${m.specification ? ` · ${m.specification}` : ''}` })), [materials, materialId]);
   const w = num(width), c = num(count), p = num(perRoll);
   const total = c !== null && p !== null && c > 0 && p > 0 ? c * p : null;
   const valid = !!materialId && w !== null && w > 0 && c !== null && Number.isInteger(c) && c >= 1 && c <= 500 && p !== null && p > 0;
@@ -127,12 +129,9 @@ export function ReceiveRollsModal({
         </div>
 
         <Field label="Material">
-          <select value={materialId} onChange={(e) => setMaterialId(e.target.value)} className={cn(fieldCls, orderMode && 'opacity-70')} required disabled={orderMode}>
-            <option value="">— pick material —</option>
-            {options.map((m) => (
-              <option key={m.id} value={m.id}>{m.name}{m.specification ? ` · ${m.specification}` : ''}</option>
-            ))}
-          </select>
+          <SearchSelect options={options} value={materialId} onChange={setMaterialId} disabled={orderMode}
+            placeholder="Search material" emptyText="No material with that in its name. New ones are added under BOM → Materials."
+            className={cn(fieldCls, orderMode && 'opacity-70')} />
         </Field>
 
         <div className="grid grid-cols-3 gap-3">

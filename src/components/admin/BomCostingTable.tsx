@@ -51,6 +51,7 @@ import { PromptModal } from './modals';
 import { useRefreshStock } from './PaperStockModals';
 import CsvExportButton from './CsvExportButton';
 import { SearchClearButton } from '@/components/ui/SearchClearButton';
+import SearchSelect from '@/components/ui/SearchSelect';
 import { useDebouncedSearch } from '@/hooks/useDebouncedSearch';
 
 // Mirrors DEFAULT_LIMIT in src/lib/jobSeparationQuery.ts.
@@ -209,7 +210,7 @@ export default function BomCostingTable({ canDecide, canSeeTotals, canSeeRates }
     if (!rowsQuery.isFetching) setLoadingMore(false);
   }, [rowsQuery.isFetching]);
 
-  // The master list behind every row's dropdown. Retired materials are kept
+  // The master list behind every row's material search. Retired materials are kept
   // (a row costed with one still needs to show its name) but only offered
   // on rows that already use them.
   const materialsQuery = useQuery({
@@ -832,26 +833,25 @@ function MaterialSelect({
 }) {
   // Active materials only, plus whichever retired one this row already
   // uses — it can stay, it just can't be picked fresh.
-  const options = materials.filter((m) => m.is_active || m.id === draft.material_id);
+  const options = useMemo(() => materials.filter((m) => m.is_active || m.id === draft.material_id).map((m) => ({
+    value: m.id,
+    name:  m.name,
+    // null: rates hidden from this department — say nothing, not "no rate".
+    note:  (m.rate_per_sqm === null ? '' : m.rate_per_sqm > 0 ? ` · ₹${formatInr(m.rate_per_sqm)}/m²` : ' · no rate')
+      + (m.is_active ? '' : ' (retired)'),
+  })), [materials, draft.material_id]);
   return (
     <label className="block">
       {!compact && <span className={fieldLabelClass}>Material</span>}
-      <select
+      <SearchSelect
+        options={options}
         value={draft.material_id}
-        onChange={(e) => onChange(e.target.value)}
-        aria-label={`Material for ${row.job.sr_no ?? row.job.party}`}
-        className={cn(selectClass, 'w-full', compact && 'min-h-9 text-[13px] px-2')}
-      >
-        <option value="">— pick material —</option>
-        {options.map((m) => (
-          <option key={m.id} value={m.id}>
-            {m.name}
-            {/* null: rates hidden from this department — say nothing, not "no rate". */}
-            {m.rate_per_sqm === null ? '' : m.rate_per_sqm > 0 ? ` · ₹${formatInr(m.rate_per_sqm)}/m²` : ' · no rate'}
-            {m.is_active ? '' : ' (retired)'}
-          </option>
-        ))}
-      </select>
+        onChange={onChange}
+        ariaLabel={`Material for ${row.job.sr_no ?? row.job.party}`}
+        placeholder="Search material"
+        emptyText="No material with that in its name. New ones are added under BOM → Materials."
+        className={cn(inputClass, 'w-full', compact && 'min-h-9 text-[13px] px-2')}
+      />
     </label>
   );
 }
