@@ -113,13 +113,14 @@ export function flatbedDieListQuery() {
 export type ShadeCardList = { cards: ShadeCard[]; total: number; page: number; pageSize: number };
 
 /** Everything but the page — shared with the CSV export, which adds `export=1`. */
-export function shadeCardListParams({ search = '', field = 'all', status = '', createdFrom = null, sort = 'shade_card_number', dir = 'asc' }: {
-  search?: string; field?: string; status?: string; createdFrom?: string | null; sort?: string; dir?: string;
+export function shadeCardListParams({ search = '', field = 'all', status = '', unit = '', createdFrom = null, sort = 'shade_card_number', dir = 'asc' }: {
+  search?: string; field?: string; status?: string; unit?: string; createdFrom?: string | null; sort?: string; dir?: string;
 } = {}): URLSearchParams {
   const params = new URLSearchParams();
   if (search) params.set('search', search);
   if (search && field !== 'all') params.set('field', field);
   if (status) params.set('status', status);
+  if (unit) params.set('unit', unit);
   if (createdFrom) params.set('created_from', createdFrom);
   params.set('sort', sort);
   params.set('dir', dir);
@@ -127,10 +128,10 @@ export function shadeCardListParams({ search = '', field = 'all', status = '', c
 }
 
 export function shadeCardListQuery({
-  search = '', field = 'all', filter = 'all', status = '', createdFrom = null,
+  search = '', field = 'all', filter = 'all', status = '', unit = '', createdFrom = null,
   page = 1, sort = 'shade_card_number', dir = 'asc',
 }: {
-  search?: string; field?: string; filter?: string; status?: string;
+  search?: string; field?: string; filter?: string; status?: string; unit?: string;
   /** The "last 7 days" cutoff; null unless that filter is on. */
   createdFrom?: string | null;
   page?: number; sort?: string; dir?: string;
@@ -138,9 +139,9 @@ export function shadeCardListQuery({
   return {
     // The 7-day cutoff is part of the key only while that filter is on: it
     // moves every time the tiles refresh.
-    queryKey: ['shade-cards', search, field, filter, createdFrom, page, sort, dir] as const,
+    queryKey: ['shade-cards', search, field, filter, unit, createdFrom, page, sort, dir] as const,
     queryFn: async ({ signal }: QueryFunctionContext): Promise<ShadeCardList> => {
-      const params = shadeCardListParams({ search, field, status, createdFrom, sort, dir });
+      const params = shadeCardListParams({ search, field, status, unit, createdFrom, sort, dir });
       params.set('page', String(page));
       return getJson(`/api/shade-cards?${params}`, signal, 'Failed to load shade cards');
     },

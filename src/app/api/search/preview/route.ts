@@ -37,7 +37,7 @@ const KINDS = {
   },
   shade: {
     table: 'shade_cards',
-    columns: 'id, shade_card_number, party, product_name, pm_code, docket_number, status, making_status, prepared_date, sent_to_party_date, received_back_date, approval_date, version, notes',
+    columns: 'id, shade_card_number, party, product_name, pm_code, docket_number, unit, status, making_status, prepared_date, sent_to_party_date, received_back_date, approval_date, version, notes',
   },
   stock: {
     table: 'label_stock',

@@ -231,6 +231,7 @@ function fieldsFor(kind: PreviewTarget['kind'], d: Data): Field[] {
         ['Product', str(d.product_name)],
         ['PM code', str(d.pm_code), true],
         ['Docket', str(d.docket_number), true],
+        ['Unit', str(d.unit), true],
         // Where the card is in its round trip: these always show, so a blank
         // reads as "not yet", not as missing.
         ['Prepared', date(d.prepared_date) ?? notYet, true],

@@ -112,6 +112,7 @@ export default async function ShadeCardDetailPage(
           <Detail label="Shade card #">{card.shade_card_number ?? '—'}</Detail>
           <Detail label="PM code">{card.pm_code ?? '—'}</Detail>
           <Detail label="Docket #">{card.docket_number ?? '—'}</Detail>
+          <Detail label="Unit">{card.unit ?? '—'}</Detail>
           <Detail label="Version">{card.version}</Detail>
           <Detail label="Prepared">{formatNumericDate(card.prepared_date)}</Detail>
           <Detail label="Sent to party">{formatNumericDate(card.sent_to_party_date)}</Detail>

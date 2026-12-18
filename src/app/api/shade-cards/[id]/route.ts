@@ -40,6 +40,7 @@ function readFields(body: Record<string, unknown>) {
     pm_code:            optionalText(body.pm_code),
     shade_card_number:  optionalText(body.shade_card_number),
     docket_number:      optionalText(body.docket_number),
+    unit:               optionalText(body.unit),
     prepared_date:      optionalDate(body.prepared_date),
     approval_date:      optionalDate(body.approval_date),
     sent_to_party_date: optionalDate(body.sent_to_party_date),

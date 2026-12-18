@@ -975,6 +975,7 @@ export interface ShadeCard {
   pm_code:            string | null;  // PM CODE — the job cross-reference key
   shade_card_number:  string | null;
   docket_number:      string | null;
+  unit:               string | null;  // '1' | '2' | '1&2', as in Job Separation
   status:             ShadeCardStatus;
   making_status:      MakingStatus;
   prepared_date:      string | null;  // ISO date string
@@ -1001,7 +1002,7 @@ export interface ShadeCard {
  *  by way of a field edit. */
 export type ShadeCardInput = Pick<
   ShadeCard,
-  | 'party' | 'product_name' | 'pm_code' | 'shade_card_number' | 'docket_number'
+  | 'party' | 'product_name' | 'pm_code' | 'shade_card_number' | 'docket_number' | 'unit'
   | 'making_status' | 'prepared_date' | 'approval_date'
   | 'sent_to_party_date' | 'received_back_date' | 'qnap_path' | 'notes'
 >;

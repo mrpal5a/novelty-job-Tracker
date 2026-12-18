@@ -27,7 +27,7 @@ describe('list warm-up from the menu', () => {
     expect(jobSeparationListQuery().queryKey).toEqual(['job-separations', '', 'all', 'month', '', '', 100, 'sr_no', 'desc']);
     expect(plateListQuery().queryKey).toEqual(['plates', '', 'all', 'created_at', 'desc', '', '', 100]);
     expect(dieListQuery().queryKey).toEqual(['dies']);
-    expect(shadeCardListQuery().queryKey).toEqual(['shade-cards', '', 'all', 'all', null, 1, 'shade_card_number', 'asc']);
+    expect(shadeCardListQuery().queryKey).toEqual(['shade-cards', '', 'all', 'all', '', null, 1, 'shade_card_number', 'asc']);
   });
 });
 

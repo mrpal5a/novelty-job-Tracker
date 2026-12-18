@@ -86,7 +86,7 @@ type Props = {
 const COPY: Record<ShadeCardModalMode, { title: string; blurb: string; save: string; done: string }> = {
   create: {
     title: 'Add shade card',
-    blurb: 'Start with the PM code: party and product fill in from Job Separation. A new card normally starts as Pending Approval.',
+    blurb: 'Start with the PM code: party, product and unit fill in from Job Separation. A new card normally starts as Pending Approval.',
     save:  'Add card',
     done:  'Shade card added',
   },
@@ -113,6 +113,7 @@ export default function AddShadeCardModal({ mode, card, onClose, onSaved }: Prop
   const [pmCode,           setPmCode]           = useState(card?.pm_code ?? '');
   const [shadeCardNumber,  setShadeCardNumber]  = useState(card?.shade_card_number ?? '');
   const [docketNumber,     setDocketNumber]     = useState(card?.docket_number ?? '');
+  const [unit,             setUnit]             = useState(card?.unit ?? '');
   const [status,           setStatus]           = useState<ShadeCardStatus>(card?.status ?? 'Pending Approval');
   const [makingStatus,     setMakingStatus]     = useState(card?.making_status ?? 'Pending');
   // A new card is normally entered the day it is made.
@@ -190,11 +191,11 @@ export default function AddShadeCardModal({ mode, card, onClose, onSaved }: Prop
 
   // ── PM code → Job Separation ────────────────────────────────
   // A new card is entered by PM code first: the worksheet already holds the
-  // party and material for it, so those fill in rather than being retyped.
+  // party, material and unit for it, so those fill in rather than being retyped.
   // Create only, and only into a field that is empty or still holds the last
-  // fill: a hand-typed party or product is never overwritten.
+  // fill: a party, product or unit entered by hand is never overwritten.
   const [jobMatch, setJobMatch] = useState<JobSeparation | 'none' | null>(null);
-  const lastFill = useRef({ party: '', product: '' });
+  const lastFill = useRef({ party: '', product: '', unit: '' });
 
   useEffect(() => {
     if (mode !== 'create') return;
@@ -226,12 +227,14 @@ export default function AddShadeCardModal({ mode, card, onClose, onSaved }: Prop
         // Captured first: the updaters below run later, after lastFill moves on.
         const prev    = lastFill.current;
         const product = row.material_name ?? '';
-        lastFill.current = { party: row.party, product };
+        const rowUnit = row.unit ?? '';
+        lastFill.current = { party: row.party, product, unit: rowUnit };
         chosenParty.current = row.party; // a filled party mustn't pop the suggestion list
         setParty((p) => (!p.trim() || p === prev.party ? row.party : p));
         setProductName((p) => (!p.trim() || p === prev.product ? product : p));
+        setUnit((u) => (!u || u === prev.unit ? rowUnit : u));
       } catch {
-        // Best-effort — party and product can still be typed by hand.
+        // Best-effort — all three can still be entered by hand.
       }
     }, 350);
     return () => { cancelled = true; clearTimeout(timer); };
@@ -316,6 +319,7 @@ export default function AddShadeCardModal({ mode, card, onClose, onSaved }: Prop
         pm_code:            pmCode.trim(),
         shade_card_number:  shadeCardNumber.trim(),
         docket_number:      docketNumber.trim(),
+        unit,
         status,
         making_status:      makingStatus,
         prepared_date:      preparedDate,
@@ -384,9 +388,9 @@ export default function AddShadeCardModal({ mode, card, onClose, onSaved }: Prop
               />
               <p className="text-[11px] text-[var(--glass-muted)] mt-1" aria-live="polite">
                 {jobMatch === 'none'
-                  ? 'Not in Job Separation: enter party and product by hand.'
+                  ? 'Not in Job Separation: enter party, product and unit by hand.'
                   : jobMatch
-                    ? `Party and product filled from Job Separation${jobMatch.sr_no ? ` ${jobMatch.sr_no}` : ''}.`
+                    ? `${jobMatch.unit ? 'Party, product and unit' : 'Party and product'} filled from Job Separation${jobMatch.sr_no ? ` ${jobMatch.sr_no}` : ''}.`
                     : 'Matches this card to its job.'}
               </p>
             </div>
@@ -444,7 +448,7 @@ export default function AddShadeCardModal({ mode, card, onClose, onSaved }: Prop
           </div>
 
           {/* Identifiers — how this card is looked up and matched to a job */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label htmlFor="sc-number" className={labelCls}>Shade card #</label>
               <input
@@ -461,6 +465,19 @@ export default function AddShadeCardModal({ mode, card, onClose, onSaved }: Prop
                 id="sc-docket" className={inputCls} value={docketNumber}
                 onChange={(e) => setDocketNumber(e.target.value)}
               />
+            </div>
+
+            <div>
+              <label htmlFor="sc-unit" className={labelCls}>Unit</label>
+              <select
+                id="sc-unit" className={inputCls} value={unit}
+                onChange={(e) => setUnit(e.target.value)}
+              >
+                <option value="">Not set</option>
+                <option value="1">Unit 1</option>
+                <option value="2">Unit 2</option>
+                <option value="1&2">Unit 1&amp;2</option>
+              </select>
             </div>
           </div>
 

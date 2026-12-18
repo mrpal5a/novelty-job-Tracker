@@ -91,6 +91,25 @@ describe('GET /api/shade-cards', () => {
     expect(filters()).toContainEqual(['order', 'id', { ascending: true }]);
   });
 
+  it('unit 1 or 2 includes the cards both units share', async () => {
+    signIn('QC');
+    await search({ unit: '1' });
+    expect(filters()).toContainEqual(['in', 'unit', ['1', '1&2']]);
+  });
+
+  it('an unknown unit is ignored', async () => {
+    signIn('QC');
+    await search({ unit: '3' });
+    expect(filters().some(([, col]) => col === 'unit')).toBe(false);
+  });
+
+  it('sorts by unit, cards without one last either way', async () => {
+    signIn('QC');
+    await search({ sort: 'unit', dir: 'desc' });
+    expect(filters()).toContainEqual(['order', 'unit', { ascending: false, nullsFirst: false }]);
+    expect(filters()).toContainEqual(['order', 'id', { ascending: true }]);
+  });
+
   it('an unknown field or status is ignored, not passed to the database', async () => {
     signIn('QC');
     await search({ search: 'x', field: 'created_by; drop', status: 'Nonsense', sort: 'password' });

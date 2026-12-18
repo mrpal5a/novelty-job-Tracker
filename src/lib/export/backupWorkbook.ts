@@ -371,6 +371,7 @@ function recordSheets(d: BackupData): RecordSheet[] {
         text('Ref', (s: ShadeCard) => shadeRef.get(s.id), { width: 14 }),
         text('Shade Card Number', (s) => s.shade_card_number, { width: 13 }), text('Docket Number', (s) => s.docket_number, { width: 13 }),
         text('Party', (s) => s.party, { width: 24, list: 'List_Party' }), text('Product Name', (s) => s.product_name, { width: 38 }), text('PM Code', (s) => s.pm_code),
+        text('Unit', (s) => s.unit, { width: 8, list: 'List_LineUnit' }),
         text('Status', (s) => s.status, { width: 18, list: 'List_Shade', strict: true }), text('Making Status', (s) => s.making_status, { width: 14, list: 'List_Making', strict: true }),
         int('Version', (s) => s.version, { width: 9 }), text('Current', (s) => (s.is_current ? 'Yes' : 'No'), { width: 9, list: 'List_YesNo', strict: true }),
         open('Plates', 'PM Code', PLATES, 'PM Code', { count: true, pm: true }), open('Latest Order', 'PM Code', SEP, 'PM Code', { pm: true }),

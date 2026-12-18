@@ -116,6 +116,18 @@ describe('POST /api/shade-cards/[id] (revise)', () => {
   });
 });
 
+describe('unit', () => {
+  it('is saved by create, edit and revise; blank is stored as blank', async () => {
+    signIn('QC'); card();
+    await create({ ...FIELDS, unit: '1&2' });
+    await patch({ action: 'fields', ...FIELDS, unit: '2' });
+    await revise({ ...FIELDS, unit: '1' });
+    await patch({ action: 'fields', ...FIELDS, unit: '' });
+    const saved = writes(CARDS).filter((w) => 'party' in w.payload).map((w) => w.payload.unit);
+    expect(saved).toEqual(['1&2', '2', '1', null]);
+  });
+});
+
 describe('DELETE /api/shade-cards/[id]', () => {
   const del = () => DELETE(json('/api/shade-cards/c1', 'DELETE'), at);
 

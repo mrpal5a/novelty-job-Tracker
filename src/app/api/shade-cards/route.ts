@@ -29,7 +29,7 @@ const EXPORT_MAX = 10_000;
 /** Columns the list may be ordered by — same reasoning as SEARCH_FIELDS. */
 const SORTABLE = new Set([
   'updated_at', 'prepared_date', 'approval_date', 'status',
-  'product_name', 'shade_card_number', 'pm_code', 'making_status',
+  'product_name', 'shade_card_number', 'pm_code', 'unit', 'making_status',
 ]);
 const SORT_AS: Record<string, string> = {
   shade_card_number: 'shade_card_no', product_name: 'product_name_sort', pm_code: 'pm_code_sort',
@@ -69,6 +69,8 @@ export async function GET(request: NextRequest) {
   const partial = searchParams.get('match') === 'contains';
   const status = searchParams.get('status')?.trim() ?? '';
   const making = searchParams.get('making')?.trim() ?? '';
+  // The Unit buttons: '1' or '2'. A '1&2' card is shared, so it shows under both.
+  const unit   = searchParams.get('unit');
   const from   = searchParams.get('from')?.trim() ?? '';
   const to     = searchParams.get('to')?.trim() ?? '';
 
@@ -121,6 +123,7 @@ export async function GET(request: NextRequest) {
     // narrows to nothing rather than being passed through to Postgres.
     if (status && isSelectableStatus(status)) query = query.eq('status', status);
     if (making && isMakingStatus(making))     query = query.eq('making_status', making);
+    if (unit === '1' || unit === '2')        query = query.in('unit', [unit, '1&2']);
     if (from) query = query.gte('prepared_date', from);
     if (to)   query = query.lte('prepared_date', to);
     if (createdFrom) query = query.gte('created_at', createdFrom);
@@ -206,6 +209,7 @@ export async function POST(request: NextRequest) {
       pm_code:            optionalText(body.pm_code),
       shade_card_number:  optionalText(body.shade_card_number),
       docket_number:      optionalText(body.docket_number),
+      unit:               optionalText(body.unit),
       making_status:      isMakingStatus(body.making_status) ? body.making_status : 'Pending',
       prepared_date:      optionalDate(body.prepared_date),
       approval_date:      optionalDate(body.approval_date),

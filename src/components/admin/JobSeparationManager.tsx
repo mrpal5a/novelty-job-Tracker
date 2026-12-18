@@ -42,6 +42,7 @@ import CsvExportButton from './CsvExportButton';
 import { SkeletonRows } from '@/components/ui/Skeleton';
 import { SearchClearButton } from '@/components/ui/SearchClearButton';
 import PartySuggestInput from './PartySuggestInput';
+import UnitFilter, { type UnitChoice } from './UnitFilter';
 import { useDebouncedSearch } from '@/hooks/useDebouncedSearch';
 import { Exiting } from '@/components/ui/Exiting';
 
@@ -314,8 +315,7 @@ export default function JobSeparationManager({ canManage, canDelete = false, can
   // The Party box: this party's jobs, ANDed with the search box.
   const [party,       setParty]       = useState('');
   const [range,       setRange]       = useState<DateRangeOption>('month');
-  // Unit filter: '' is every unit; '1' / '2' include the shared '1&2' lines.
-  const [unit,        setUnit]        = useState<'' | '1' | '2'>('');
+  const [unit,        setUnit]        = useState<UnitChoice>('');
   // Opened with ?q= (the jobs table's "Look in Job Separation", Ctrl K): pre-fill
   // the search over all dates — the line looked for may be older than this month.
   useUrlSearch(setSearch, () => setRange('all'));
@@ -575,25 +575,7 @@ export default function JobSeparationManager({ canManage, canDelete = false, can
           ))}
         </select>
 
-        {/* One tap per unit, the current one filled. "1&2" lines are shared
-            work, so they show under Unit 1 and Unit 2 alike. */}
-        <div role="group" aria-label="Unit" className="order-3 flex shrink-0 rounded-xl sm:order-none border border-brand-border bg-white p-0.5">
-          {([['', 'All'], ['1', 'Unit 1'], ['2', 'Unit 2']] as const).map(([value, label]) => (
-            <button
-              key={label}
-              type="button"
-              aria-pressed={unit === value}
-              onClick={() => setUnit(value)}
-              title={value ? `Unit ${value} lines, plus those shared by both units` : 'Every unit'}
-              className={cn(
-                'min-h-10 [@media(pointer:coarse)]:min-h-11 whitespace-nowrap rounded-[10px] px-2.5 sm:px-3 text-sm font-medium transition-colors',
-                unit === value ? 'bg-brand-ink text-white' : 'text-brand-ink hover:bg-brand-surface-alt',
-              )}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <UnitFilter value={unit} onChange={setUnit} noun="lines" className="order-3 sm:order-none" />
 
         <select
           value={searchField}

@@ -30,6 +30,7 @@ import type { ShadeCardSummary } from '@/app/api/shade-cards/summary/route';
 import type { ShadeCardModalMode } from './AddShadeCardModal';
 import CsvExportButton from './CsvExportButton';
 import SortableHeaderLabel from './SortableHeaderLabel';
+import UnitFilter, { type UnitChoice } from './UnitFilter';
 import { SkeletonRows } from '@/components/ui/Skeleton';
 import { SearchClearButton } from '@/components/ui/SearchClearButton';
 import { Kpi } from '@/components/ui/Kpi';
@@ -40,7 +41,7 @@ import { optimisticWrite } from '@/lib/optimistic';
 const AddShadeCardModal = dynamic(() => import('./AddShadeCardModal'), { ssr: false });
 
 const COLUMNS = [
-  'Party', 'Product', 'Shade #', 'PM Code', 'Prepared', 'Approval',
+  'Party', 'Product', 'Shade #', 'PM Code', 'Unit', 'Prepared', 'Approval',
   'Status', 'Made', 'Notes', 'Last updated', 'Actions',
 ] as const;
 
@@ -50,13 +51,14 @@ const COLUMNS = [
 // the ~3,000-row register. Every column here now has a matching entry in
 // the API's SORTABLE set (src/app/api/shade-cards/route.ts).
 type SortField =
-  | 'product_name' | 'shade_card_number' | 'pm_code'
+  | 'product_name' | 'shade_card_number' | 'pm_code' | 'unit'
   | 'prepared_date' | 'approval_date' | 'status' | 'making_status' | 'updated_at';
 
 const COLUMN_SORT_FIELDS: Partial<Record<typeof COLUMNS[number], SortField>> = {
   'Product':      'product_name',
   'Shade #':      'shade_card_number',
   'PM Code':      'pm_code',
+  'Unit':         'unit',
   'Prepared':     'prepared_date',
   'Approval':     'approval_date',
   'Status':       'status',
@@ -70,6 +72,7 @@ const CSV_COLUMNS: CsvColumn<ShadeCard>[] = [
   { header: 'Shade Card #',  value: (c) => c.shade_card_number ?? '' },
   { header: 'PM Code',       value: (c) => c.pm_code ?? '' },
   { header: 'Docket #',      value: (c) => c.docket_number ?? '' },
+  { header: 'Unit',          value: (c) => c.unit ?? '' },
   { header: 'Status',        value: (c) => c.status },
   { header: 'Made',          value: (c) => c.making_status },
   { header: 'Prepared',      value: (c) => csvDate(c.prepared_date) },
@@ -103,6 +106,7 @@ export default function ShadeCardsManager({ canManage, canDelete, className }: P
   // The KPI cards are the filter. The whole register leads.
   const [filter,  setFilter]  = useState<KpiFilter>('all');
   const status = filter === 'pending' ? 'Pending Approval' : filter === 'approved' ? 'Approved' : '';
+  const [unit,    setUnit]    = useState<UnitChoice>('');
   const [page,    setPage]    = useState(1);
   const [sort,    setSort]    = useState<SortField>('shade_card_number');
   const [dir,     setDir]     = useState<SortDir>('asc');
@@ -131,7 +135,7 @@ export default function ShadeCardsManager({ canManage, canDelete, className }: P
   // "Last 7 days" filters on the exact cutoff the summary counted, so the
   // list is the same set as the number on the card (see the summary route).
   const listArgs = {
-    search: debouncedSearch, field, status, sort, dir,
+    search: debouncedSearch, field, status, unit, sort, dir,
     createdFrom: filter === 'recent' ? summary?.added_since ?? null : null,
   };
   // Without the page: the CSV export reuses these and adds export=1.
@@ -216,7 +220,7 @@ export default function ShadeCardsManager({ canManage, canDelete, className }: P
     if (ok) toast.success('Shade card deleted');
   }
 
-  const hasFilters = Boolean(search || filter !== 'all');
+  const hasFilters = Boolean(search || unit || filter !== 'all');
 
   const pick = (f: KpiFilter) => changeFilter(() => setFilter(f));
 
@@ -309,6 +313,8 @@ export default function ShadeCardsManager({ canManage, canDelete, className }: P
           <SearchClearButton value={search} onClear={() => changeFilter(() => setSearch(''))} />
         </div>
 
+        <UnitFilter value={unit} onChange={(u) => changeFilter(() => setUnit(u))} noun="cards" />
+
         {/* Every card matching the filters, not just this page's 25. */}
         <CsvExportButton
           columns={CSV_COLUMNS}
@@ -361,8 +367,8 @@ export default function ShadeCardsManager({ canManage, canDelete, className }: P
               Same vocabulary as the Job Separation table: a thin vertical rule
               between columns, and none after the last one. */}
           <table className={cn(
-            // Cells are px-4; px-3 here lets the eleven columns fit a 1366 px
-            // screen without a sideways scroll.
+            // Cells are px-4; px-3 here keeps the sideways scroll on a 1366 px
+            // screen to a minimum with twelve columns.
             'w-full min-w-[1100px] border-collapse text-sm [&_td]:px-3 [&_th]:px-3',
             '[&_td:not(:last-child)]:border-r [&_td:not(:last-child)]:border-white/8',
             '[&_th:not(:last-child)]:border-r [&_th:not(:last-child)]:border-white/12',
@@ -421,6 +427,7 @@ export default function ShadeCardsManager({ canManage, canDelete, className }: P
                   <td className="px-4 py-3 text-[var(--glass-ink)]">{c.product_name}</td>
                   <td className="px-4 py-3 font-mono text-xs text-[var(--glass-muted)] whitespace-nowrap">{c.shade_card_number ?? '—'}</td>
                   <td className="px-4 py-3 font-mono text-xs text-[var(--glass-muted)] whitespace-nowrap">{c.pm_code ?? '—'}</td>
+                  <td className="px-4 py-3 font-mono text-xs text-[var(--glass-muted)] whitespace-nowrap">{c.unit ?? '—'}</td>
                   {/* A date reads as one token or not at all — the uppercase
                       column headings are wide enough to squeeze these cells
                       into wrapping without it. */}
@@ -483,7 +490,7 @@ export default function ShadeCardsManager({ canManage, canDelete, className }: P
                   </td>
                   {/* Two lines at most so one long note can't stretch the row;
                       the full text is on hover and on the card's page. */}
-                  <td className="px-4 py-3 min-w-[180px] max-w-[280px] text-xs text-[var(--glass-ink)]">
+                  <td className="px-4 py-3 min-w-[120px] max-w-[280px] text-xs text-[var(--glass-ink)]">
                     {c.notes
                       ? <p className="line-clamp-2 break-words" title={c.notes}>{c.notes}</p>
                       : <span className="text-[var(--glass-muted)]">—</span>}
@@ -583,6 +590,8 @@ export default function ShadeCardsManager({ canManage, canDelete, className }: P
                    <dd className="inline font-mono text-[var(--glass-ink)]">{formatNumericDate(c.prepared_date)}</dd></div>
               <div><dt className="inline text-[var(--glass-muted)]">Approved: </dt>
                    <dd className="inline font-mono text-[var(--glass-ink)]">{formatNumericDate(c.approval_date)}</dd></div>
+              <div><dt className="inline text-[var(--glass-muted)]">Unit: </dt>
+                   <dd className="inline font-mono text-[var(--glass-ink)]">{c.unit ?? '—'}</dd></div>
             </dl>
 
             {c.notes && (
