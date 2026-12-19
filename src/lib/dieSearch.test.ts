@@ -42,6 +42,19 @@ describe('dieRowTest', () => {
     expect(roto('146', { field: 'size' })(d)).toBe(true);
   });
 
+  it('BLANK or "-" in a picked field finds the dies where it is empty', () => {
+    const bare = die({ job_name: 'X', location: '-' });
+    for (const search of ['BLANK', '-']) {
+      for (const field of ['location', 'cylinder', 'size', 'height_gap']) {
+        expect(roto(search, { field })(bare), `${search} ${field}`).toBe(true);
+      }
+      for (const field of ['location', 'cylinder', 'size']) {
+        expect(roto(search, { field })(d), `${search} ${field}`).toBe(false);
+      }
+    }
+    expect(roto('blank')(bare)).toBe(false); // all fields: the word itself
+  });
+
   it('integer fields match the exact number', () => {
     expect(roto('95', { field: 'cylinder' })(d)).toBe(true);
     expect(roto('9', { field: 'cylinder' })(d)).toBe(false);

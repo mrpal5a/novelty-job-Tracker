@@ -16,6 +16,7 @@ import { useUrlSearch } from '@/hooks/useUrlSearch';
 import SizeToleranceToggle, { canUseTolerance, SIZE_TOLERANCE_MM } from './SizeToleranceToggle';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { flatbedDieListQuery } from '@/lib/listQueries';
+import { searchPlaceholder } from '@/lib/search';
 import { dieRowTest, FLATBED_DIE_SEARCH } from '@/lib/dieSearch';
 import { Search, Plus, Pencil, Trash2, Scissors, ArrowUp, ArrowDown } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -264,7 +265,7 @@ export default function FlatbedDiesManager({ canManage, canDelete = false }: { c
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder={FLATBED_DIE_SEARCH_FIELDS.find((f) => f.value === searchField)?.placeholder}
+            placeholder={searchPlaceholder(FLATBED_DIE_SEARCH_FIELDS, searchField)}
             aria-label="Search flatbed dies"
             title="Search this page (/)"
             data-global-search

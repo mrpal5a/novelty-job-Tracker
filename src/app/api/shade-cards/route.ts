@@ -20,7 +20,7 @@ import {
   isSelectableStatus,
   isMakingStatus,
 } from '@/lib/constants/shadeCards';
-import { containsPattern, escapeLike, onSearchText, orContains, searchAsPhrase, searchTerms } from '@/lib/search';
+import { containsPattern, escapeLike, isBlankSearch, onSearchText, orBlank, orContains, searchAsPhrase, searchTerms } from '@/lib/search';
 import { isIsoDate } from '@/lib/jobViews';
 
 /** Most cards one CSV export returns. */
@@ -112,8 +112,11 @@ export async function GET(request: NextRequest) {
       // and brackets used to be swapped for spaces, so "Labels (Pvt), Ltd"
       // typed as written found nothing.
       const column = searchColumnFor(field);
+      // BLANK or "-" in a picked field: the cards where it was left empty (not
+      // in the duplicate check, which sends whatever is on the form).
+      if (column && !partial && isBlankSearch(search)) query = query.or(orBlank([column]));
       // Shade # is a serial: "12" means card 12, not 112, 120 and 1012 too.
-      if (column === 'shade_card_number' && /^\d+$/.test(search)) query = query.eq(column, search);
+      else if (column === 'shade_card_number' && /^\d+$/.test(search)) query = query.eq(column, search);
       else if (column) query = query.ilike(column, partial ? containsPattern(search) : escapeLike(search));
       else if (terms) query = onSearchText(query, terms, asPhrase);
       // Only punctuation typed ("%"): matched as typed.

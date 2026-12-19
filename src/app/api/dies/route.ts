@@ -10,7 +10,7 @@ import { getClaimsUser } from '@/lib/supabase/claims';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getUserPermissions, canDeptManageDiesPlates } from '@/lib/constants/departments';
 import { DIE_STATUSES, type DieStatus } from '@/lib/types';
-import { escapeLike, orMatch, orSizePair } from '@/lib/search';
+import { escapeLike, isBlankSearch, orBlank, orMatch, orSizePair } from '@/lib/search';
 import { ROTO_DIE_SEARCH } from '@/lib/dieSearch';
 import { allPages } from '@/lib/api/allPages';
 import { layoutFrom } from '@/lib/plateDie';
@@ -76,9 +76,11 @@ export async function GET(request: NextRequest) {
   const sizeB  = searchParams.get('size_b')?.trim() ?? '';
 
   const config = search && field ? DIE_SEARCH_FIELDS[field] : undefined;
+  // BLANK or "-" in a picked field: the dies where it was left empty.
+  const blank = Boolean(search && config && isBlankSearch(search));
   // Not a whole number — an integer column can't contain it, so the
   // answer is "no matches" rather than a query error.
-  if (search && (config?.type === 'int' || config?.type === 'number') && !Number.isFinite(Number(search))) {
+  if (search && !blank && (config?.type === 'int' || config?.type === 'number') && !Number.isFinite(Number(search))) {
     return NextResponse.json({ dies: [] });
   }
 
@@ -93,7 +95,9 @@ export async function GET(request: NextRequest) {
       .range(from, to);
 
     if (search) {
-      if (config?.type === 'int' || config?.type === 'number') {
+      if (config && blank) {
+        query = query.or(config.type === 'size' ? orBlank(['length', 'width']) : orBlank([config.column], config.type !== 'text'));
+      } else if (config?.type === 'int' || config?.type === 'number') {
         query = query.eq(config.column, config.type === 'int' ? Math.trunc(Number(search)) : Number(search));
       } else if (config) {
         // Picked a specific text field — search just that column. Size looks

@@ -3,7 +3,7 @@
 // API routes (which turn it into SQL) and the die pages (which hold every
 // die and filter in the browser, so results follow each key with no wait).
 
-import { escapeLike, likeRegExp, matchRow, matchSizePair, type RowTest } from './search';
+import { escapeLike, isBlankSearch, likeRegExp, matchBlank, matchRow, matchSizePair, type RowTest } from './search';
 
 // Integer columns match the exact number: Postgres has no ILIKE for them
 // (see /api/dies). 'number' is the same for decimals (the height gap).
@@ -60,7 +60,8 @@ export function dieRowTest(
   const q = search.trim();
   if (q) {
     const f = Object.prototype.hasOwnProperty.call(config.fields, field) ? config.fields[field] : undefined;
-    if (f?.type === 'int' || f?.type === 'number') {
+    if (f && isBlankSearch(q)) tests.push(matchBlank(f.type === 'size' ? DIE_SIZE_COLUMNS : [f.column]));
+    else if (f?.type === 'int' || f?.type === 'number') {
       const n = f.type === 'int' ? Math.trunc(Number(q)) : Number(q);
       tests.push((row) => {
         const v = (row as Record<string, unknown>)[f.column];

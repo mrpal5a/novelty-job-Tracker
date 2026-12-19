@@ -131,6 +131,30 @@ export function orMatch(contains: readonly string[], sizes: readonly string[], q
   ].join(',');
 }
 
+// ── Rows where a field was left empty ───────────────────────────────
+// With a field picked beside the search box, typing BLANK or "-" lists the
+// rows where that field is empty: nothing saved, only spaces, or just a dash
+// typed in its place (373 shade cards have "—" for a product).
+
+/** The typed text asks for the empty ones: "BLANK", "blanks", "-", "—". */
+export function isBlankSearch(q: string): boolean {
+  return /^(blanks?|[-–—]+)$/i.test(q.trim());
+}
+
+const EMPTY_TEXT = '^[-–— ]*$';
+
+/** Any of the columns is empty, for `.or(...)`. A number column can only be
+ *  null, and Postgres has no regex match for it. */
+export function orBlank(columns: readonly string[], isNumber = false): string {
+  return columns.map((col) => `${col}.is.null${isNumber ? '' : `,${col}.match.${quote(EMPTY_TEXT)}`}`).join(',');
+}
+
+/** The search box's hint. With a field picked it also says how to find the empty ones. */
+export function searchPlaceholder(fields: readonly { value: string; placeholder: string }[], field: string): string | undefined {
+  const hint = fields.find((f) => f.value === field)?.placeholder;
+  return hint && field !== 'all' ? `${hint}, or BLANK` : hint;
+}
+
 // ── The same matching, for lists already in the browser ─────────────
 // The die pages hold every die, so they filter in memory instead of asking
 // the server on each keystroke. These test a row against the very patterns
@@ -157,6 +181,12 @@ export type RowTest = (row: object) => boolean;
 function columnMatches(row: object, column: string, patterns: RegExp[]): boolean {
   const v = (row as Record<string, unknown>)[column];
   return v != null && patterns.some((p) => p.test(String(v)));
+}
+
+/** In-memory twin of orBlank. */
+export function matchBlank(columns: readonly string[]): RowTest {
+  const empty = new RegExp(EMPTY_TEXT);
+  return (row) => columns.some((col) => empty.test(String((row as Record<string, unknown>)[col] ?? '')));
 }
 
 /** In-memory twin of orMatch(contains, sizes, q, tolerance). */

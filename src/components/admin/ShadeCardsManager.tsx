@@ -25,6 +25,7 @@ import { SHADE_CARD_STATUSES, MAKING_STATUSES, SHADE_CARD_STATUS_COLORS, MAKING_
 import { StateChip } from '@/components/ui/StateChip';
 import type { ShadeCard } from '@/lib/types';
 import { shadeCardListQuery, shadeCardListParams } from '@/lib/listQueries';
+import { searchPlaceholder } from '@/lib/search';
 import { WITH_PARTY_LATE_DAYS } from '@/lib/shadeCardView';
 import type { ShadeCardSummary } from '@/app/api/shade-cards/summary/route';
 import type { ShadeCardModalMode } from './AddShadeCardModal';
@@ -301,7 +302,7 @@ export default function ShadeCardsManager({ canManage, canDelete, className }: P
             id="sc-search"
             value={search}
             onChange={(e) => changeFilter(() => setSearch(e.target.value))}
-            placeholder={SHADE_CARD_SEARCH_FIELDS.find((f) => f.value === field)?.placeholder}
+            placeholder={searchPlaceholder(SHADE_CARD_SEARCH_FIELDS, field)}
             data-global-search
             className={cn(
               'w-full pl-9 pr-11 py-2 rounded-lg text-sm min-h-11',

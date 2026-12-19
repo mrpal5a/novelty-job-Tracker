@@ -13,7 +13,7 @@ import { getClaimsUser } from '@/lib/supabase/claims';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getUserPermissions, canDeptManageJobSeparation, canDeptSeeDispatchedQty, canDeptSeeMoneyTotals, canDeptSeePrices } from '@/lib/constants/departments';
 import { parseDateRange, rangeOrClause, parseLimit, type DateRange } from '@/lib/jobSeparationQuery';
-import { containsPattern, orContains, onSearchText, searchAsPhrase, searchTerms } from '@/lib/search';
+import { containsPattern, isBlankSearch, orBlank, orContains, onSearchText, searchAsPhrase, searchTerms } from '@/lib/search';
 import { allPages, chunks } from '@/lib/api/allPages';
 import { dispatchedPerLine } from '@/lib/api/dispatchedPerLine';
 import { isIsoDate } from '@/lib/jobViews';
@@ -109,7 +109,9 @@ export async function GET(request: NextRequest) {
   }
 
   const config = search && field ? JOB_SEPARATION_SEARCH_FIELDS[field] : undefined;
-  const intSearch = config?.type === 'int' ? Number(search) : null;
+  // BLANK or "-" in a picked field: the lines where it was left empty.
+  const blank = Boolean(search && config && isBlankSearch(search));
+  const intSearch = config?.type === 'int' && !blank ? Number(search) : null;
   // Not a whole number — an integer column can't contain it, so the
   // answer is "no matches" rather than a query error.
   if (intSearch !== null && !Number.isFinite(intSearch)) return NextResponse.json({ job_separations: [] });
@@ -129,6 +131,7 @@ export async function GET(request: NextRequest) {
     if (party) q = q.ilike('party', containsPattern(party));
     if (unit) q = q.in('unit', [unit, '1&2']);
     if (!search) return q;
+    if (config && blank) return q.or(orBlank([config.column], config.type === 'int'));
     if (config && intSearch !== null) return q.eq(config.column, Math.trunc(intSearch));
     // Picked a specific text field — search just that column.
     if (config) return q.ilike(config.column, containsPattern(search));

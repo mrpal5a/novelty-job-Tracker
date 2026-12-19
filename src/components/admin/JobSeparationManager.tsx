@@ -18,6 +18,7 @@ import dynamic from 'next/dynamic';
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useIsDesk } from '@/hooks/useIsDesk';
 import { jobSeparationListQuery, JOB_SEPARATION_PAGE_SIZE } from '@/lib/listQueries';
+import { searchPlaceholder } from '@/lib/search';
 import { useUrlSearch } from '@/hooks/useUrlSearch';
 import { useRefetchOnChange } from '@/hooks/useRefetchOnChange';
 import Link from 'next/link';
@@ -601,7 +602,7 @@ export default function JobSeparationManager({ canManage, canDelete = false, can
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder={JOB_SEPARATION_SEARCH_FIELDS.find((f) => f.value === searchField)?.placeholder}
+            placeholder={searchPlaceholder(JOB_SEPARATION_SEARCH_FIELDS, searchField)}
             aria-label="Search job separation"
             title="Search this page (/)"
             data-global-search

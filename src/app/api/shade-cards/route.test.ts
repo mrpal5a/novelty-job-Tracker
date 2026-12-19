@@ -5,7 +5,7 @@
 import { describe, it, expect } from 'vitest';
 import { signIn, respond, json, queries } from '@/test/api';
 import { GET } from './route';
-import { orContains, termFilter } from '@/lib/search';
+import { orBlank, orContains, termFilter } from '@/lib/search';
 import { SHADE_CARD_SEARCH_COLUMNS } from '@/lib/constants/shadeCards';
 
 const search = (qs: Record<string, string>) =>
@@ -89,6 +89,18 @@ describe('GET /api/shade-cards', () => {
     await search({ sort: 'shade_card_number', dir: 'asc' });
     expect(filters()).toContainEqual(['order', 'shade_card_no', { ascending: true, nullsFirst: false }]);
     expect(filters()).toContainEqual(['order', 'id', { ascending: true }]);
+  });
+
+  it('BLANK or "-" in a picked field finds the cards where it is empty', async () => {
+    signIn('QC');
+    await search({ search: 'BLANK', field: 'unit' });
+    expect(filters()).toContainEqual(['or', orBlank(['unit'])]);
+  });
+
+  it('but the add-card duplicate check still looks for what was typed', async () => {
+    signIn('QC');
+    await search({ search: '-', field: 'product_name', match: 'contains' });
+    expect(filters()).toContainEqual(['ilike', 'product_name', '%-%']);
   });
 
   it('unit 1 or 2 includes the cards both units share', async () => {

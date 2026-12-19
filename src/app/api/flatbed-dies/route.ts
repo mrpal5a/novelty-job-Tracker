@@ -14,7 +14,7 @@ import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getClaimsUser } from '@/lib/supabase/claims';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getUserPermissions, canDeptManageDiesPlates } from '@/lib/constants/departments';
-import { escapeLike, orMatch, orSizePair } from '@/lib/search';
+import { escapeLike, isBlankSearch, orBlank, orMatch, orSizePair } from '@/lib/search';
 import { FLATBED_DIE_SEARCH } from '@/lib/dieSearch';
 
 // Optional free text: blank means "not recorded", not an empty string.
@@ -58,7 +58,10 @@ export async function GET(request: NextRequest) {
 
   if (search) {
     const config = field ? FLATBED_DIE_SEARCH_FIELDS[field] : undefined;
-    if (config?.type === 'int') {
+    if (config && isBlankSearch(search)) {
+      // BLANK or "-" in a picked field: the dies where it was left empty.
+      query = query.or(config.type === 'size' ? orBlank(['length', 'width']) : orBlank([config.column], config.type !== 'text'));
+    } else if (config?.type === 'int') {
       const n = Number(search);
       if (!Number.isFinite(n)) return NextResponse.json({ flatbed_dies: [] });
       query = query.eq(config.column, Math.trunc(n));

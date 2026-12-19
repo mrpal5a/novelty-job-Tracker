@@ -12,6 +12,7 @@ import { useState, useEffect } from 'react';
 import { useUrlSearch } from '@/hooks/useUrlSearch';
 import { useIsDesk } from '@/hooks/useIsDesk';
 import { plateListQuery, plateListParams, PLATE_PAGE_SIZE } from '@/lib/listQueries';
+import { searchPlaceholder } from '@/lib/search';
 import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import { Copy, Search, Plus, Pencil, Trash2, Layers, X } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -256,7 +257,7 @@ export default function PlatesManager({ canManage, canDelete = false, canManageM
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder={PLATE_SEARCH_FIELDS.find((f) => f.value === searchField)?.placeholder}
+            placeholder={searchPlaceholder(PLATE_SEARCH_FIELDS, searchField)}
             aria-label="Search plates"
             title="Search this page (/)"
             data-global-search

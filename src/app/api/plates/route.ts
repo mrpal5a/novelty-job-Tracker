@@ -9,7 +9,7 @@ import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getClaimsUser } from '@/lib/supabase/claims';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getUserPermissions, canDeptManageDiesPlates } from '@/lib/constants/departments';
-import { escapeLike, onSearchText, orContains, orMatch, orSizePair, searchAsPhrase, searchTerms } from '@/lib/search';
+import { escapeLike, isBlankSearch, onSearchText, orBlank, orContains, orMatch, orSizePair, searchAsPhrase, searchTerms } from '@/lib/search';
 import { allPages } from '@/lib/api/allPages';
 import { colorsFrom, layoutFrom } from '@/lib/plateDie';
 
@@ -70,9 +70,12 @@ export async function GET(request: NextRequest) {
   const sizeB  = searchParams.get('size_b')?.trim() ?? '';
 
   const config = search && field ? PLATE_SEARCH_FIELDS[field] : undefined;
+  // BLANK or "-" in a picked field: the plates where it was left empty. Never
+  // for a line's own PM code: a code of "-" has no plates, not every blank one.
+  const blank = Boolean(search && config && field !== 'pm_code_exact' && isBlankSearch(search));
   // Not a whole number — an integer column can't contain it, so the
   // answer is "no matches" rather than a query error.
-  if (search && config?.type === 'int' && !Number.isFinite(Number(search))) {
+  if (search && !blank && config?.type === 'int' && !Number.isFinite(Number(search))) {
     return NextResponse.json({ plates: [] });
   }
 
@@ -95,7 +98,8 @@ export async function GET(request: NextRequest) {
   const sorted = (from: number, to: number, count?: 'exact') => {
     let query = supabase.from('plates').select('*', count ? { count } : undefined);
     if (search) {
-      if (config?.type === 'int') query = query.eq(config.column, Math.trunc(Number(search)));
+      if (config && blank) query = query.or(config.type === 'size' ? orBlank(['across_size', 'around_size']) : orBlank([config.column], config.type === 'int'));
+      else if (config?.type === 'int') query = query.eq(config.column, Math.trunc(Number(search)));
       // Size matches across or around on the whole millimetre: "60" finds 60
       // and 60.5, not 160 or 600.
       else if (config?.type === 'size') query = query.or(orMatch([], ['across_size', 'around_size'], search));

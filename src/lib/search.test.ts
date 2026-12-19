@@ -4,7 +4,7 @@
 // millimetre, whether the stored value or the search carries decimals.
 
 import { describe, expect, it } from 'vitest';
-import { containsPattern, correctQuery, editDistance, exactFieldRegex, findOptions, nameMatches, onSearchText, orContains, orMatch, orSizePair, parseSizePair, searchTerms, settlePick, sizePatterns, startsFirst } from './search';
+import { containsPattern, correctQuery, editDistance, exactFieldRegex, findOptions, isBlankSearch, matchBlank, nameMatches, onSearchText, orBlank, orContains, orMatch, orSizePair, parseSizePair, searchTerms, settlePick, sizePatterns, startsFirst } from './search';
 
 describe('searchTerms', () => {
   it('squashes case, spaces and punctuation, phrase and words alike', () => {
@@ -42,6 +42,25 @@ describe('onSearchText', () => {
   });
   it('exact field match is fenced by the | separators', () => {
     expect(exactFieldRegex(searchTerms('20-3232')!)).toBe('\\|2 ?0 ?3 ?2 ?3 ?2\\|');
+  });
+});
+
+describe('BLANK or "-" in a picked field', () => {
+  it('is only ever the whole text, so real searches are left alone', () => {
+    for (const q of ['BLANK', 'blank', ' Blanks ', '-', '--', '—']) expect(isBlankSearch(q), q).toBe(true);
+    for (const q of ['', 'BLANK LABEL', 'UPL - 03', 'PM-1', 'N/A', '0']) expect(isBlankSearch(q), q).toBe(false);
+  });
+
+  it('asks for nothing saved, spaces or a typed dash; number columns only for nothing saved', () => {
+    expect(orBlank(['unit'])).toBe('unit.is.null,unit.match."^[-–— ]*$"');
+    expect(orBlank(['quantity'], true)).toBe('quantity.is.null');
+  });
+
+  it('in the browser, finds the same rows', () => {
+    const empty = matchBlank(['a', 'b']);
+    for (const a of [null, undefined, '', '  ', '-', '---', '—']) expect(empty({ a, b: '1' }), String(a)).toBe(true);
+    for (const a of ['1&2', 'N/A', 'A-1', 0]) expect(empty({ a, b: '1' }), String(a)).toBe(false);
+    expect(empty({ a: '1', b: null })).toBe(true); // a size: either side missing
   });
 });
 

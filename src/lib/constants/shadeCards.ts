@@ -95,6 +95,7 @@ export const SHADE_CARD_SEARCH_FIELDS: ShadeCardSearchField[] = [
   { value: 'pm_code',           label: 'PM code',       placeholder: 'Search by PM code',       column: 'pm_code' },
   { value: 'shade_card_number', label: 'Shade card #',  placeholder: 'Search by shade card #',  column: 'shade_card_number' },
   { value: 'docket_number',     label: 'Docket #',      placeholder: 'Search by docket #',      column: 'docket_number' },
+  { value: 'unit',              label: 'Unit',          placeholder: 'Search by unit',          column: 'unit' },
   { value: 'notes',             label: 'Notes',         placeholder: 'Search within notes',     column: 'notes' },
   { value: 'updated_by_name',   label: 'Updated by',    placeholder: 'Search by who last changed it', column: 'updated_by_name' },
 ];

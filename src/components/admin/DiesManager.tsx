@@ -11,6 +11,7 @@ import { useState, useEffect, useMemo, useDeferredValue } from 'react';
 import { useUrlSearch } from '@/hooks/useUrlSearch';
 import { useIsDesk } from '@/hooks/useIsDesk';
 import { dieListQuery } from '@/lib/listQueries';
+import { searchPlaceholder } from '@/lib/search';
 import { dieRowTest, ROTO_DIE_SEARCH } from '@/lib/dieSearch';
 import SizeToleranceToggle, { canUseTolerance, SIZE_TOLERANCE_MM } from './SizeToleranceToggle';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -288,7 +289,7 @@ export default function DiesManager({ canManage, canDelete = false, canManageMat
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder={DIE_SEARCH_FIELDS.find((f) => f.value === searchField)?.placeholder}
+            placeholder={searchPlaceholder(DIE_SEARCH_FIELDS, searchField)}
             aria-label="Search dies"
             title="Search this page (/)"
             data-global-search

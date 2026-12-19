@@ -3,6 +3,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { signIn, respond, json, params, writes, queries } from '@/test/api';
+import { orBlank, termFilter } from '@/lib/search';
 import { GET, POST } from './route';
 import { POST as DISPATCH } from './[id]/dispatch/route';
 import { PATCH } from './[id]/route';
@@ -52,6 +53,29 @@ describe('POST /api/job-separations', () => {
     const res = await add({ ...ROW, sr_no: 'NOV26-7' });
     expect(res.status).toBe(409);
     expect((await res.json()).error).toBe('Sr. No. NOV26-7 is already on another row');
+  });
+});
+
+describe('GET /api/job-separations — BLANK or "-" in a picked field', () => {
+  const asked = async (qs: Record<string, string>) => {
+    signIn('Prepress'); respond(() => ({ data: [] }));
+    expect((await GET(json(`/api/job-separations?${new URLSearchParams({ range: 'all', ...qs })}`, 'GET'))).status).toBe(200);
+    return queries(LINES).at(-1)!.filters.filter(([f]) => ['or', 'ilike', 'eq'].includes(f));
+  };
+
+  it('finds the lines with no unit', async () => {
+    for (const search of ['BLANK', 'blank', '-']) {
+      expect(await asked({ field: 'unit', search }), search).toContainEqual(['or', orBlank(['unit'])]);
+    }
+  });
+
+  it('works on a number field too, instead of "not a number, no matches"', async () => {
+    expect(await asked({ field: 'quantity', search: 'BLANK' })).toEqual([['or', 'quantity.is.null']]);
+  });
+
+  it('is an ordinary search with no field picked, or with more typed', async () => {
+    expect(await asked({ search: 'BLANK' })).toEqual([['or', termFilter('blank')]]);
+    expect(await asked({ field: 'material_name', search: 'BLANK LABEL' })).toEqual([['ilike', 'material_name', '%BLANK LABEL%']]);
   });
 });
 
