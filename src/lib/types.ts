@@ -10,6 +10,7 @@ import type { Department } from './constants/departments';
 import type { RunStage } from './constants/runStages';
 import type { ShadeCardStatus, MakingStatus } from './constants/shadeCards';
 import type { JobCardState } from './jobCard';
+import type { ChosenRecords } from './chosenRecords';
 
 // ── team ─────────────────────────────────────────────────────
 // A login account, not a database row — Supabase Auth is the source of
@@ -259,6 +260,8 @@ export interface JobSeparation {
   order_value: number | null;     // Order Value — server-derived, quantity × rate
   jc_status: string | null;       // JC Status
   aw_send_to: string | null;      // AW send to
+  // What Prepress ticked of all that matches the PM code (migration 126).
+  chosen_records?: ChosenRecords | null;
   // Set once "Add Job" has been used on this row — see
   // src/app/api/job-separations/[id]/create-job/route.ts. Denormalized
   // job_card_number alongside the id so the worksheet can display it

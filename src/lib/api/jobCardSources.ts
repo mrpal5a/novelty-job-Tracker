@@ -63,10 +63,13 @@ function rows<T>(res: { data: unknown; error: { message: string } | null }): T[]
 
 const ids = (list: (string | null | undefined)[]) => Array.from(new Set(list.filter((v): v is string => !!v)));
 
-async function loadLine(db: SupabaseClient, id: string) {
+// What a signed-in user may read themselves: this table is granted column by column (104).
+const LINE = 'id, sr_no, party, po_no, po_date, pm_code, material_name, quantity, cancelled_at';
+
+async function loadLine(db: SupabaseClient, id: string, columns = LINE) {
   const [lineRes, cardRes] = await Promise.all([
     db.from('job_separations')
-      .select('id, sr_no, party, po_no, po_date, pm_code, material_name, quantity, cancelled_at').eq('id', id).limit(1),
+      .select(columns).eq('id', id).limit(1),
     db.from('job_cards').select('*').eq('job_separation_id', id).order('part'),
   ]);
   const [line] = rows<CardLine>(lineRes);
@@ -82,7 +85,7 @@ export async function loadIssuedCards(db: SupabaseClient, id: string): Promise<J
 }
 
 export async function loadJobCardSources(db: SupabaseClient, id: string): Promise<JobCardSources | null> {
-  const head = await loadLine(db, id);
+  const head = await loadLine(db, id, `${LINE}, chosen_records`);
   return head && fill(db, head.line, head.cards);
 }
 

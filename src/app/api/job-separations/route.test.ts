@@ -5,6 +5,7 @@ import { describe, it, expect } from 'vitest';
 import { signIn, respond, json, params, writes, queries } from '@/test/api';
 import { GET, POST } from './route';
 import { POST as DISPATCH } from './[id]/dispatch/route';
+import { PATCH } from './[id]/route';
 
 const LINES = 'job_separations';
 const ENTRIES = 'pending_dispatch_notifications';
@@ -51,6 +52,31 @@ describe('POST /api/job-separations', () => {
     const res = await add({ ...ROW, sr_no: 'NOV26-7' });
     expect(res.status).toBe(409);
     expect((await res.json()).error).toBe('Sr. No. NOV26-7 is already on another row');
+  });
+});
+
+describe('the records chosen for a line', () => {
+  const PLATE = '11111111-1111-4111-8111-111111111111';
+  const save = (body: unknown) => PATCH(json('/api/job-separations/line-1', 'PATCH', body), params({ id: 'line-1' }));
+
+  it('Prepress saves them, and can clear them; other departments cannot', async () => {
+    signIn('Dispatch');
+    expect((await save({ chosen_records: { plates: [PLATE] } })).status).toBe(403);
+    signIn('Prepress'); respond(() => ({ data: { id: 'line-1' } }));
+    expect((await save({ chosen_records: { plates: [PLATE], shade_cards: ['2592'] } })).status).toBe(200);
+    expect((await save({ chosen_records: null })).status).toBe(200);
+    expect(writes(LINES).map((w) => w.payload)).toEqual([
+      { chosen_records: { cylinders: [], plates: [PLATE], dies: [], shade_cards: ['2592'] } },
+      { chosen_records: null },
+    ]);
+  });
+
+  it('refuses ids that are not ids, and leaves them alone when not sent', async () => {
+    signIn('Prepress'); respond(() => ({ data: { id: 'line-1' } }));
+    expect((await save({ chosen_records: { plates: ['p1'] } })).status).toBe(400);
+    expect(writes(LINES)).toHaveLength(0);
+    await save({ unit: '2' });
+    expect(writes(LINES)[0].payload).toEqual({ unit: '2' });
   });
 });
 

@@ -426,3 +426,69 @@ describe('a plate picked by hand', () => {
     expect([id([card]), id([card, plates]), id([gone, card]), id([gone]), id([plates], null), id([card], null)]).toEqual(['card', 'plate', 'card', 'gone', undefined, 'card']);
   });
 });
+
+describe('records chosen for the line in Job Separation', () => {
+  // A front and a back plate of different sizes, each with two matching dies.
+  const front = plate(), back = plate({ id: 'p2', across_size: '100', around_size: '50', cylinder: 64, location: '3009' });
+  const line = (chosen: Partial<NonNullable<JobCardSources['line']['chosen_records']>>) => ({
+    ...centurion().line, chosen_records: { cylinders: [], plates: [], dies: [], shade_cards: [], ...chosen },
+  });
+  const sources = (chosen: Parameters<typeof line>[0], over: Partial<JobCardSources> = {}) => centurion({
+    line: line(chosen), plates: [front, back],
+    dies: [die('f1', 4), die('f2', 3), die('b1', 2, { length: '50', width: '100', cylinder: 64 }), die('b2', 2, { length: '50', width: '100', cylinder: 64 })],
+    flatbedDies: [flatbed('flat', '132', '70')],
+    shadeCards: [shade('s1', '2592'), shade('s2', '2600')], ...over,
+  });
+
+  it('nothing chosen: every match is offered, as before', () => {
+    const c = resolveJobCard(sources({}));
+    expect(c.plate.options).toHaveLength(2);
+    expect(c.shadeCard.source).toBe('choose');
+  });
+
+  it('one of each chosen fills the card, and says where from', () => {
+    const c = resolveJobCard(sources({ plates: ['p1'], dies: ['f2'], shade_cards: ['2600'] }));
+    expect(c.plate).toMatchObject({ source: 'chosen', value: { id: 'p1' } });
+    expect(c.plate.options).toHaveLength(1);
+    expect(c.plateNo).toMatchObject({ value: '3008', note: 'Chosen in Job Separation' });
+    expect(c.die).toMatchObject({ source: 'chosen', value: { id: 'f2' } });
+    expect(c.shadeCardNumber).toMatchObject({ value: '2600', note: 'Chosen in Job Separation' });
+    expect(c.warnings).toEqual([]);
+  });
+
+  it('a cylinder alone narrows the plates', () => {
+    expect(resolveJobCard(sources({ cylinders: [64] })).plate).toMatchObject({ source: 'chosen', value: { id: 'p2' } });
+  });
+
+  it('two plates chosen (front and back): each card picks one, and gets its own die', () => {
+    const s = sources({ plates: ['p1', 'p2'], dies: ['f1', 'b2'] }, { plates: [front, back, plate({ id: 'p3' })] });
+    expect(resolveJobCard(s).plate).toMatchObject({ source: 'choose', options: [{ id: 'p1' }, { id: 'p2' }] });
+    expect(resolveJobCard(s, { plate_id: 'p1' }).die.value?.id).toBe('f1');
+    expect(resolveJobCard(s, { plate_id: 'p2' }).die.value?.id).toBe('b2');
+  });
+
+  it('a flatbed die chosen is used though roto dies match too, and over the plate’s linked die', () => {
+    expect(resolveJobCard(sources({ plates: ['p1'], dies: ['flat'] })).dieNumber).toMatchObject({ value: 'FLAT - F7', source: 'chosen' });
+    const linked = sources({ dies: ['f2'] }, { plates: [plate({ die_id: 'f1' })] });
+    expect(resolveJobCard(linked).die.value?.id).toBe('f2');
+  });
+
+  it('a card that already picked another keeps it, still lists it, and warns', () => {
+    const c = resolveJobCard(sources({ plates: ['p1'], shade_cards: ['2592'] }), { plate_id: 'p2', shade_card_id: 's2' });
+    expect(c.plate).toMatchObject({ source: 'picked', value: { id: 'p2' } });
+    expect(c.plate.options.map((p) => p.id)).toEqual(['p2', 'p1']);
+    expect(c.warnings).toContain('This card’s plate and shade card aren’t the ones chosen in Job Separation');
+  });
+
+  it('chosen records that are gone count for nothing: every match is offered again', () => {
+    const c = resolveJobCard(sources({ cylinders: [200], plates: ['gone'], dies: ['gone'], shade_cards: ['1'] }));
+    expect(c.plate.options).toHaveLength(2);
+    expect(c.shadeCard.options).toHaveLength(2);
+    expect(resolveJobCard(sources({ dies: ['gone'] }), { plate_id: 'p1' }).die.options.length).toBeGreaterThan(1);
+  });
+
+  it('a revised shade card has a new id and the same number: still chosen', () => {
+    const c = resolveJobCard(sources({ shade_cards: ['2600'] }, { shadeCards: [shade('s1', '2592'), shade('s2-v2', '2600 ')] }));
+    expect(c.shadeCard).toMatchObject({ source: 'chosen', value: { id: 's2-v2' } });
+  });
+});

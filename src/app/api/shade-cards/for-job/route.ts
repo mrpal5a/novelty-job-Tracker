@@ -41,7 +41,8 @@ export async function GET(request: NextRequest) {
     .from('shade_cards')
     .select('id, party, product_name, pm_code, shade_card_number, status, making_status, approval_date, updated_at')
     .eq('is_current', true)
-    .limit(5);
+    .order('updated_at', { ascending: false })
+    .limit(50); // every card of the code: Prepress picks one of them
 
   if (pmCode) {
     // Escaped: ilike is here for "any case", not for patterns. Unescaped, the

@@ -227,7 +227,7 @@ function CardEditor({ canManage, canEditPlates, canAccept, canDelete, canUnaccep
     else if (JSON.stringify(input) !== JSON.stringify(saved)) await send(`/api/job-cards/${id}`, 'PATCH', input);
     // Without the plate permission the card keeps its own die; the plate is left alone.
     if (basePlate && canEditPlates) {
-      const pickedDie = d.die.source === 'picked' ? d.die.value : null;
+      const pickedDie = d.die.source === 'picked' || d.die.source === 'chosen' ? d.die.value : null;
       const updates = plateUpdates(basePlate, pickedDie, { colors: stations ?? undefined, acrossGap, material: newMaterial, direction: newDirection, rollSheet: newRollSheet });
       for (const body of updates) await send(`/api/plates/${basePlate.id}`, 'PATCH', body);
       if (updates.length) queryClient.invalidateQueries({ queryKey: ['plates'] });
@@ -340,9 +340,9 @@ function CardEditor({ canManage, canEditPlates, canAccept, canDelete, canUnaccep
           </Group>}
 
           <Group title="Plate and die">
-            {(sources.plates.length > 1 || d.plate.source === 'missing') && (
-              <Choose label="Plate" wide note={d.plate.note} value={plate?.id ?? ''} empty={sources.plates.length ? 'Pick the plate' : 'No plate found'}
-                options={sources.plates.map((p) => ({ id: p.id, text: [p.item_name, `${p.cylinder ?? '—'}T`, `at ${p.location ?? '—'}`].filter(Boolean).join(' · ') }))}
+            {(d.plate.options.length > 1 || d.plate.source === 'missing') && (
+              <Choose label="Plate" wide note={d.plate.note} value={plate?.id ?? ''} empty={d.plate.options.length ? 'Pick the plate' : 'No plate found'}
+                options={d.plate.options.map((p) => ({ id: p.id, text: [p.item_name, `${p.cylinder ?? '—'}T`, `at ${p.location ?? '—'}`].filter(Boolean).join(' · ') }))}
                 onPick={(id) => { setStations(null); setAcrossGap(null); set({ plate_id: id, die_id: null, flatbed_die_id: null, layout: null }); }} />
             )}
             <PlateFinder key={plate?.id ?? 'none'} label={plate ? 'Find another plate' : 'Find a plate'} busy={!!busy} onPick={(p) => pickPlate(p.id)} />
@@ -358,7 +358,7 @@ function CardEditor({ canManage, canEditPlates, canAccept, canDelete, canUnaccep
             <Typed label="Cylinder - size" f={d.cylinder} onCommit={override('cylinder')} />
             <Typed label="Gap" f={d.gap} onCommit={override('gap')} />
             {d.die.options.length > 0 && (
-              <Choose label="Die" wide note={d.die.source === 'last_card' ? 'From last card' : d.die.note} value={d.die.value?.id ?? ''} empty="Pick the die"
+              <Choose label="Die" wide note={d.die.source === 'last_card' ? 'From last card' : d.die.note ?? (d.die.source === 'chosen' ? SOURCE_TEXT.chosen : undefined)} value={d.die.value?.id ?? ''} empty="Pick the die"
                 options={d.die.options.map((o) => ({ id: o.id, text: [dieLabel(o), o.die.serial_no, `${o.die.ups ?? '—'} ups`,
                   o.type === 'ROTO' && o.die.status !== 'IN USE' ? o.die.status : null].filter(Boolean).join(' · ') }))}
                 onPick={(id) => {
@@ -367,7 +367,7 @@ function CardEditor({ canManage, canEditPlates, canAccept, canDelete, canUnaccep
                 }} />
             )}
             <Typed label="Die type - number" f={d.dieNumber} onCommit={override('dieNumber')} />
-            {sources.shadeCards.length > 1 && (
+            {d.shadeCard.options.length > 1 && (
               <Choose label="Shade card" note={d.shadeCard.note} value={d.shadeCard.value?.id ?? ''} empty="Pick the shade card"
                 options={d.shadeCard.options.map((c) => ({ id: c.id, text: `${c.shade_card_number ?? '—'} · ${c.product_name}` }))}
                 onPick={(id) => set({ shade_card_id: id || null })} />
@@ -469,7 +469,7 @@ async function artworkReady(card: PrintedCard): Promise<boolean> {
 
 // ── Boxes ─────────────────────────────────────────────────────
 const SOURCE_TEXT: Record<Field<unknown>['source'], string> = {
-  auto: '', calc: 'Calculated', picked: 'Entered here', last_card: 'From last card', suggested: 'Suggested: confirm it', choose: 'Choose', missing: '',
+  auto: '', calc: 'Calculated', picked: 'Entered here', last_card: 'From last card', suggested: 'Suggested: confirm it', chosen: 'Chosen in Job Separation', choose: 'Choose', missing: '',
 };
 function sourceNote(f: Field<unknown>): string | undefined {
   if (f.source === 'last_card') return `From ${f.note ?? 'last card'}`;

@@ -14,12 +14,14 @@ import type { ArtworkRow } from '@/lib/artwork';
 import { repeatLengthMm } from '@/lib/cylinders';
 import { isIsoDate } from '@/lib/jobViews';
 import { round2 } from '@/lib/meterCalculator';
+import { chosenOf, chosenPlates, diesOfPlates, keepChosen, shadeKey } from '@/lib/chosenRecords';
 import { DIRECTIONS, LAYOUT_KEYS, colorsFrom, commonValues, dieUpsFor, flatbedDiesFor, isPlaceholderPm, materialKey, metresFromPlates, sameMaterial } from '@/lib/plateDie';
 
 export type Source =
   | 'auto'      // saved on a linked record
   | 'calc'      // worked out from saved values
   | 'picked'    // chosen or typed on the card
+  | 'chosen'    // the one Prepress chose for this line in Job Separation
   | 'last_card' // copied from the last issued card of this plate
   | 'suggested' // a hint to confirm, never final on its own
   | 'choose'    // several fit: see options
@@ -37,7 +39,7 @@ export type DieRef =
 
 export type BomHint = { material_id: string; material_name: string; width_mm: number | null; same_line: boolean };
 
-export type CardLine = Pick<JobSeparation, 'sr_no' | 'party' | 'po_no' | 'po_date' | 'pm_code' | 'material_name' | 'quantity' | 'cancelled_at'> & { id: string | null };
+export type CardLine = Pick<JobSeparation, 'sr_no' | 'party' | 'po_no' | 'po_date' | 'pm_code' | 'material_name' | 'quantity' | 'cancelled_at' | 'chosen_records'> & { id: string | null };
 
 /** What a line would have given a card made by hand, typed (migration 111).
  *  `colors` only until a plate has them. */
@@ -189,10 +191,12 @@ export function dieLabel(d: DieRef): string {
   return `${d.type === 'FLATBED' ? 'FLAT' : 'ROTO'} - ${d.die.location?.trim() || d.die.serial_no || '—'}`;
 }
 
-/** One option fills itself, several wait, a pick wins. */
-function choose<T>(options: T[], picked: T | undefined, what: string): Choice<T> {
-  if (picked !== undefined) return { value: picked, source: 'picked', options };
-  if (options.length === 1) return { value: options[0], source: 'auto', options };
+/** One option fills itself, several wait, a pick wins. `narrowed`: the options
+ *  are what Prepress chose for the line, not all that match. */
+function choose<T>(options: T[], picked: T | undefined, what: string, narrowed = false): Choice<T> {
+  // A card keeps a pick made before the line's choice; it must stay on the list.
+  if (picked !== undefined) return { value: picked, source: 'picked', options: options.includes(picked) ? options : [picked, ...options] };
+  if (options.length === 1) return { value: options[0], source: narrowed ? 'chosen' : 'auto', options };
   return options.length
     ? { value: null, source: 'choose', options, note: `${options.length} ${what} fit — pick one` }
     : { value: null, source: 'missing', options };
@@ -213,7 +217,8 @@ export function namesMaterial(full: string, material: string): boolean {
 // "AM89240", "SMP2239NF-1", "AM21450(INT)F": one word with a run of digits; "80GSM" is a weight.
 const isPaperCode = (v: string) => /^[A-Z]*\d{3,}[A-Z0-9-]*(\([A-Z]+\)[A-Z0-9-]*)?$/i.test(v.trim()) && !/GSM$/i.test(v.trim());
 
-/** The exact die. The die linked to the plate (roto or flatbed, never both)
+/** The exact die. One chosen for the line that fits this plate comes first.
+ *  Then the die linked to the plate (roto or flatbed, never both)
  *  is the answer; otherwise the ones
  *  of that size and cylinder, best first (ties: the plate's material). One match fills itself only when
  *  its ups agree with the plate (dies record them per round or across). */
@@ -238,6 +243,10 @@ function resolveDie(s: JobCardSources, plate: Plate, layout: Layout | null, dieI
   ];
 
   const picked = dieId ? [...s.dies.map(roto), ...s.flatbedDies.map(flat)].find((o) => o.id === dieId) : undefined;
+  // The line's dies are one list; a front and a back plate each take the ones that fit them.
+  const chosen = chosenOf(s.line.chosen_records).dies;
+  const mine = chosen.length ? diesOfPlates([plate], s.dies, s.flatbedDies).options.filter((o) => chosen.includes(o.id)) : [];
+  if (mine.length) return choose(mine, picked && (mine.find((o) => o.id === picked.id) ?? picked), 'chosen dies', true);
   if (picked) return { value: picked, source: 'picked', options };
   if (linked) return { value: roto(linked), source: 'auto', options };
   if (linkedFlat) return { value: flat(linkedFlat), source: 'auto', options };
@@ -249,6 +258,8 @@ function resolveDie(s: JobCardSources, plate: Plate, layout: Layout | null, dieI
   }
   return choose(options, undefined, 'dies');
 }
+
+const chosenNote = (f: Field<unknown>) => (f.source === 'chosen' ? 'Chosen in Job Separation' : undefined);
 
 export function resolveJobCard(s: JobCardSources, card: Partial<JobCardInput> = {}, cardId: string | null = null) {
   // Not linked: what's typed is the order.
@@ -262,7 +273,8 @@ export function resolveJobCard(s: JobCardSources, card: Partial<JobCardInput> = 
   const saved = (v: string | null | undefined, note?: string) => field(v?.trim(), 'auto', note);
 
   // ── Plate, and how it sits on the cylinder ──
-  const plateHit = choose(s.plates, s.plates.find((p) => p.id === card.plate_id), 'plates');
+  const linePlates = chosenPlates(s.plates, line.chosen_records);
+  const plateHit = choose(linePlates, s.plates.find((p) => p.id === card.plate_id), 'plates', linePlates.length < s.plates.length);
   const plate = plateHit.value;
   if (plateHit.source === 'missing') {
     plateHit.note = line.pm_code?.trim() && !isPlaceholderPm(line.pm_code)
@@ -301,13 +313,24 @@ export function resolveJobCard(s: JobCardSources, card: Partial<JobCardInput> = 
   if (rotoDie?.status === 'DAMAGE') warnings.push('The die is marked DAMAGE');
 
   // ── Shade card: several rows of one number are one answer ──
-  const numberOf = (c: { shade_card_number: string | null; id: string }) => c.shade_card_number?.trim() || c.id;
-  const shadeOptions = s.shadeCards.filter((c, i) => s.shadeCards.findIndex((o) => numberOf(o) === numberOf(c)) === i);
-  const shadeCard = choose(shadeOptions, s.shadeCards.find((c) => c.id === card.shade_card_id), 'shade cards');
+  const allShades = s.shadeCards.filter((c, i) => s.shadeCards.findIndex((o) => shadeKey(o) === shadeKey(c)) === i);
+  const shadeOptions = keepChosen(allShades, chosenOf(line.chosen_records).shade_cards, shadeKey);
+  const pickedShade = s.shadeCards.find((c) => c.id === card.shade_card_id);
+  const shadeCard = choose(shadeOptions, pickedShade && (allShades.find((c) => shadeKey(c) === shadeKey(pickedShade)) ?? pickedShade),
+    'shade cards', shadeOptions.length < allShades.length);
   const shade = shadeCard.value;
   // Rows of one number can disagree: any not approved counts.
-  const notApproved = shade && s.shadeCards.find((c) => numberOf(c) === numberOf(shade) && c.status !== 'Approved');
+  const notApproved = shade && s.shadeCards.find((c) => shadeKey(c) === shadeKey(shade) && c.status !== 'Approved');
   if (notApproved) warnings.push(`Shade card is ${notApproved.status}`);
+
+  // Picked on the card before, or instead of, the line's choice: the card keeps it, and says so.
+  const lineDies = chosenOf(line.chosen_records).dies;
+  const other = [
+    plateHit.source === 'picked' && linePlates.length < s.plates.length && !linePlates.includes(plateHit.value!) && 'plate',
+    die.source === 'picked' && !lineDies.includes(die.value!.id) && die.options.some((o) => lineDies.includes(o.id)) && 'die',
+    shadeCard.source === 'picked' && !shadeOptions.includes(shade!) && shadeOptions.length < allShades.length && 'shade card',
+  ].filter(Boolean);
+  if (other.length) warnings.push(`This card’s ${other.join(' and ')} ${other.length > 1 ? 'aren’t the ones' : 'isn’t the one'} chosen in Job Separation`);
 
   // ── Worked out ──
   // The same sum and rounding as the line's "Required metres", so the card
@@ -374,14 +397,14 @@ export function resolveJobCard(s: JobCardSources, card: Partial<JobCardInput> = 
     pmCode:     saved(line.pm_code),
     jobName:    saved(line.material_name),
     labelQty:   field(line.quantity || null, 'auto'),
-    plateNo:    saved(plate?.location, plateHit.note),
+    plateNo:    saved(plate?.location, plateHit.note ?? chosenNote(plateHit)),
     plateId:    saved(plate?.plate_id), // printed above the artwork
     labelSize:  field(layout && `${layout.across} X ${layout.around}`, 'calc', layoutHit.note),
     cylinder:   field(plate?.cylinder ? `${plate.cylinder}T - ${repeatLengthMm(plate.cylinder)}` : null, 'calc', plateHit.note),
     gap:        field(layout?.aroundGap, 'calc', layoutHit.note),
     metres:     field(metres == null ? null : `${metres}+`, 'calc', plateHit.note),
     dieNumber:  field(die.value && dieLabel(die.value), die.source, die.note),
-    shadeCardNumber: saved(shade?.shade_card_number, shadeCard.note),
+    shadeCardNumber: saved(shade?.shade_card_number, shadeCard.note ?? chosenNote(shadeCard)),
     materialWidth: typedWidth.value != null
       ? { ...typedWidth, note: width ? `Needs ${width.exact} mm` : typedWidth.note }
       : field(width?.width, 'calc',

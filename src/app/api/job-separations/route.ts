@@ -17,6 +17,7 @@ import { containsPattern, orContains, onSearchText, searchAsPhrase, searchTerms 
 import { allPages, chunks } from '@/lib/api/allPages';
 import { dispatchedPerLine } from '@/lib/api/dispatchedPerLine';
 import { isIsoDate } from '@/lib/jobViews';
+import { chosenFrom } from '@/lib/chosenRecords';
 
 // Optional free text: blank means "not recorded", not an empty string.
 function text(value: unknown): string | null {
@@ -270,6 +271,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'PO Date is not a valid date' }, { status: 400 });
   }
 
+  const chosen = chosenFrom(body.chosen_records);
+  if ('error' in chosen) return NextResponse.json({ error: chosen.error }, { status: 400 });
+
   // A caller may pin an explicit Sr. No. (e.g. correcting an import); blank
   // means "let the database trigger auto-assign one".
   const srNo = text(body.sr_no);
@@ -290,6 +294,7 @@ export async function POST(request: NextRequest) {
       rate:           decimal(body.rate),
       jc_status:      text(body.jc_status),
       aw_send_to:     text(body.aw_send_to),
+      chosen_records: chosen.value,
       created_by:     user.email ?? perms.key,
     })
     .select()

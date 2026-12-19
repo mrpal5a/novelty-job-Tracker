@@ -6,6 +6,7 @@
 // ============================================================
 
 import { formatAdminDate, formatNumericDate } from '@/lib/utils';
+import { chosenSummary } from '@/lib/chosenRecords';
 
 export const ACTIVITY_PAGE_SIZE = 50;
 
@@ -103,6 +104,9 @@ export function changedFields(changes: ActivityEntry['changes']): ChangedField[]
   const isIdOrEmpty = (v: unknown) => v === null || (typeof v === 'string' && UUID.test(v));
   return Object.entries(changes)
     .filter(([, [from, to]]) => !(isIdOrEmpty(from) && isIdOrEmpty(to)))
-    .map(([column, [from, to]]) => ({ field: fieldLabel(column), from: formatValue(from), to: formatValue(to) }))
+    .map(([column, [from, to]]) => {
+      const show = column === 'chosen_records' ? chosenSummary : formatValue;
+      return { field: fieldLabel(column), from: show(from), to: show(to) };
+    })
     .sort((a, b) => a.field.localeCompare(b.field));
 }

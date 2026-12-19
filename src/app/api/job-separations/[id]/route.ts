@@ -14,6 +14,7 @@ import { getClaimsUser } from '@/lib/supabase/claims';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getUserPermissions, canDeptManageJobSeparation } from '@/lib/constants/departments';
 import { isIsoDate } from '@/lib/jobViews';
+import { chosenFrom } from '@/lib/chosenRecords';
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -89,6 +90,12 @@ export async function PATCH(request: NextRequest, { params }: Params) {
     const raw = body.rate;
     const n = raw === null || raw === undefined || raw === '' ? NaN : Number(raw);
     updates.rate = Number.isFinite(n) ? n : null;
+  }
+
+  if ('chosen_records' in body) {
+    const chosen = chosenFrom(body.chosen_records);
+    if ('error' in chosen) return NextResponse.json({ error: chosen.error }, { status: 400 });
+    updates.chosen_records = chosen.value;
   }
 
   if (Object.keys(updates).length === 0) {
